@@ -1,0 +1,1 @@
+The bridge now updates itself from signed releases on the SharedTabs website, and tells the SharedTabs popup and settings which folder it runs from and when it started.

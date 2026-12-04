@@ -11,8 +11,8 @@ const plain = (s) => s.replace(/[^\x20-\x7e\n]/g, '');
 
 try {
   if (recover(root)) console.log('An earlier update did not finish, so the previous version was put back.\n');
-  const { repo } = readConfig(root);
-  console.log(`SharedTabs bridge ${installedVersion(root)}\nLooking for a newer version at github.com/${repo} ...`);
+  const { from } = readConfig(root);
+  console.log(`SharedTabs bridge ${installedVersion(root)}\nLooking for a newer version at ${from.replace(/^https:\/\//, '')} ...`);
   const found = await checkForUpdate(root);
   if (!found) {
     console.log('\nYou have the newest version.');

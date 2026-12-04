@@ -11,7 +11,7 @@ const SCRIPTS = ['agents.mjs', 'check.mjs', 'demo.mjs', 'install.mjs', 'register
 // One line each: cmd reads a script while it runs, and an update replaces these files.
 const cmd = (script) => Buffer.from(`@echo off & title SharedTabs & cd /d "%~dp0" & (where node >nul 2>nul && node scripts\\${script} || (where node >nul 2>nul || echo Node.js 20 or newer is needed. Get it from https://nodejs.org, then run this again.)) & echo. & pause & exit /b\r\n`);
 
-export function bundleFiles({ version, repo = '', publicKey = '' }) {
+export function bundleFiles({ version, repo = '', updateUrl = '', publicKey = '' }) {
   const files = new Map();
   for (const dir of ['host', 'mcp']) {
     for (const f of fs.readdirSync(path.join(ROOT, dir)).sort()) if (f.endsWith('.mjs')) files.set(`${dir}/${f}`, fs.readFileSync(path.join(ROOT, dir, f)));
@@ -24,7 +24,7 @@ export function bundleFiles({ version, repo = '', publicKey = '' }) {
     name: PRODUCT, version, private: true, type: 'module', engines: { node: '>=20' },
     scripts: { setup: 'node scripts/install.mjs', check: 'node scripts/check.mjs', update: 'node scripts/update.mjs', demo: 'node scripts/demo.mjs', 'uninstall-host': 'node scripts/uninstall.mjs' },
   }, null, 2) + '\n'));
-  files.set('update.json', Buffer.from(JSON.stringify({ repo, publicKey }, null, 2) + '\n'));
+  files.set('update.json', Buffer.from(JSON.stringify({ repo, updateUrl, publicKey }, null, 2) + '\n'));
   for (const f of ['README.md', 'INSTALL-WITH-AI.md']) {
     const text = fs.readFileSync(path.join(ROOT, 'bridge', f), 'utf8').replaceAll('{{VERSION}}', version);
     if (text.includes('{{')) throw new Error(`${f} has an unfilled placeholder`);

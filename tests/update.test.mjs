@@ -9,7 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { bundleFiles, makeRelease } from '../scripts/bundle.mjs';
 import { newKey, sign } from '../scripts/signing.mjs';
-import { TOP, applyUpdate, checkForUpdate, fetchPackage, installedVersion, newer, recover, verifyRelease } from '../scripts/updater.mjs';
+import { TOP, applyUpdate, checkForUpdate, fetchPackage, installedVersion, newer, readConfig, recover, verifyRelease } from '../scripts/updater.mjs';
 import { makeZip, readZip } from '../scripts/zip.mjs';
 
 const PASS = 'correct horse battery';
@@ -53,6 +53,15 @@ async function refused(routes, message, options) {
   assert.equal(fs.existsSync(path.join(root, '.update', 'lock')), false);
 }
 
+test('updates come from the website address when there is one, and only over https', () => {
+  const at = (fields) => { const dir = path.join(tmp, `config ${++n}`); put(dir, bundleFiles({ version: '1.0.0', publicKey: key.publicKey, ...fields })); return dir; };
+  assert.equal(readConfig(at({ updateUrl: 'https://ahsan.live/sharedtabs/releases/' })).from, 'https://ahsan.live/sharedtabs/releases');
+  assert.equal(readConfig(at({ repo: REPO, updateUrl: 'https://ahsan.live/sharedtabs/releases' })).from, 'https://ahsan.live/sharedtabs/releases');
+  assert.equal(readConfig(at({ repo: REPO })).from, `https://github.com/${REPO}/releases`);
+  for (const updateUrl of ['http://ahsan.live/sharedtabs/releases', 'https://ahsan.live/a?b', 'https://user@ahsan.live/x', 'file:///C:/x']) {
+    assert.throws(() => readConfig(at({ updateUrl })), /no update address/, updateUrl);
+  }
+});
 test('version numbers', () => {
   assert.equal(newer('0.10.0', '0.9.9'), true);
   assert.equal(newer('1.0.0', '1.0.0'), false);

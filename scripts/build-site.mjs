@@ -7,6 +7,7 @@ import path from 'node:path';
 import { bundleFiles } from './bundle.mjs';
 import { EXTENSION_IDS } from '../host/shared.mjs';
 import { ROOT } from './register.mjs';
+import { verifyRelease } from './updater.mjs';
 
 const SRC = path.join(ROOT, 'site');
 const OUT = path.join(ROOT, 'dist', 'site', 'sharedtabs');
@@ -33,11 +34,29 @@ for (const f of ['site.css', 'gsap.js', 'site.js', ...fs.readdirSync(path.join(S
 }
 // The address people give their AI never changes; the number in the link keeps old copies from being reused.
 put('sharedtabs-bridge.zip', zip);
-// Its name stays the same, so caches must check for a newer one: an old copy would not match the SHA-256 on the page.
+// Installed bridges look for updates here when updateUrl points into this site. The folder is laid out like
+// GitHub's releases: releases/latest/download/release.json(.sig) and releases/download/v1.2.3/<zip>.
+let signed = false;
+const updatePath = config.updateUrl?.startsWith(`https://ahsan.live${BASE}`) ? config.updateUrl.slice(`https://ahsan.live${BASE}`.length).replace(/\/+$/, '') : '';
+const sigFile = path.join(release, 'release.json.sig');
+if (updatePath && fs.existsSync(sigFile)) {
+  const bytes = fs.readFileSync(path.join(release, 'release.json'));
+  const sig = fs.readFileSync(sigFile, 'utf8');
+  verifyRelease(bytes, sig, fs.readFileSync(path.join(ROOT, 'store', 'update-key.pub'), 'utf8').trim()); // never publish what bridges would refuse
+  put(`${updatePath}/latest/download/release.json`, bytes);
+  put(`${updatePath}/latest/download/release.json.sig`, sig);
+  put(`${updatePath}/download/v${version}/${manifest.file}`, zip);
+  signed = true;
+}
+// Their names stay the same, so caches must check for a newer one: an old copy would not match the SHA-256 on the page,
+// and an old release.json would hide the update.
 put('.htaccess', `<IfModule mod_headers.c>
   <Files "sharedtabs-bridge.zip">
     Header set Cache-Control "no-cache"
   </Files>
+  <FilesMatch "^release\\.json(\\.sig)?$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
 `);
 
@@ -115,6 +134,7 @@ const missing = [];
 if (!live) missing.push(`${id ? 'storeLive' : 'storeId and storeLive'} in store/config.json, once published (the Add to Chrome button says "Coming to the Chrome Web Store")`);
 if (!id || !EXTENSION_IDS.includes(id)) missing.push('the store ID in extension-id.txt, so the store version can connect; then npm run release again');
 if (draft) missing.push('the date in store/privacy-policy.md (the page says it is a draft)');
-const u = JSON.parse(bundleFiles({ version, repo: config.repo, publicKey: fs.existsSync(path.join(ROOT, 'store', 'update-key.pub')) ? 'x' : '' }).get('update.json'));
-if (!u.repo || !u.publicKey) missing.push('a public repo and signing key, so the download can update itself');
+const u = JSON.parse(bundleFiles({ version, repo: config.repo, updateUrl: config.updateUrl, publicKey: fs.existsSync(path.join(ROOT, 'store', 'update-key.pub')) ? 'x' : '' }).get('update.json'));
+if (!(u.repo || u.updateUrl) || !u.publicKey) missing.push('an updateUrl and signing key, so the download can update itself');
+if (updatePath && !signed) missing.push('a signature (npm run release:sign, then npm run build:site again), so installed bridges can update to this version');
 if (missing.length) console.log(`Before going live, still missing:\n${missing.map((m) => `  - ${m}`).join('\n')}`);

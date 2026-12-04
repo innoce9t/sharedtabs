@@ -1,6 +1,7 @@
 {
   "bridgeUrl": "https://ahsan.live/sharedtabs",
   "repo": "",
+  "updateUrl": "https://ahsan.live/sharedtabs/releases",
   "storeId": "plkgjdpceliikpkbaefgdaihofkodcnn",
-  "storeLive": false
+  "storeLive": true
 }

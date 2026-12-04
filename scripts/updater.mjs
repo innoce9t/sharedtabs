@@ -1,5 +1,5 @@
 // SharedTabs. Copyright (C) 2026 Ahsan Nawazish. SPDX-License-Identifier: AGPL-3.0-only. Additional terms: ADDITIONAL-TERMS.md (LICENSE.txt in the download)
-// Installs a newer bridge from a signed GitHub Release. Nothing here runs by itself: scripts/update.mjs
+// Installs a newer bridge from a signed release, on the SharedTabs website or GitHub. Nothing here runs by itself: scripts/update.mjs
 // calls it when the user asks. The signature is the only thing trusted, not GitHub and not the network.
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -59,17 +59,20 @@ async function download(url, max) {
 export function readConfig(root) {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(path.join(root, 'update.json'), 'utf8')); } catch { /* reported below */ }
-  if (!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(c.repo || '') || !c.publicKey) {
+  // updateUrl (a website folder laid out like GitHub's releases) wins over repo. Both are optional, but one is needed.
+  const updateUrl = /^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~\/-]*)?$/.test(c.updateUrl || '') ? c.updateUrl.replace(/\/+$/, '') : '';
+  const repo = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(c.repo || '') ? c.repo : '';
+  if ((!updateUrl && !repo) || !c.publicKey) {
     throw new Error('This copy has no update address. Download the new version by hand.');
   }
-  return c;
+  return { ...c, repo, updateUrl, from: updateUrl || `https://github.com/${repo}/releases` };
 }
 export const installedVersion = (root) => JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
 /** { release, base } when a newer signed release exists, or null. */
 export async function checkForUpdate(root, base) {
-  const { repo, publicKey } = readConfig(root);
-  const from = base || `https://github.com/${repo}/releases`;
+  const { from: home, publicKey } = readConfig(root);
+  const from = base || home;
   const bytes = await download(`${from}/latest/download/release.json`, 20_000);
   const sig = await download(`${from}/latest/download/release.json.sig`, 1000);
   const release = verifyRelease(bytes, sig.toString('utf8'), publicKey);

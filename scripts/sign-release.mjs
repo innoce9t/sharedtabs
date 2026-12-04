@@ -25,7 +25,10 @@ try {
     if (JSON.parse(readZip(file, TOP).get('update.json')).publicKey !== expected) throw new Error('This release was built with a different key. Run: npm run release');
   } else if (JSON.parse(fs.readFileSync(path.join(ROOT, 'native', 'update.json'), 'utf8')).publicKey !== Buffer.from(expected, 'base64').subarray(-32).toString('base64')) throw new Error('This program was built with a different key. Build it again.');
   fs.writeFileSync(path.join(out, 'release.json.sig'), signature + '\n');
-  console.log(`\nSigned version ${r.version}. To publish it, create the GitHub release v${r.version} with these three files from dist/release:\n  ${r.file}\n  release.json\n  release.json.sig`);
+  const { updateUrl } = JSON.parse(fs.readFileSync(path.join(ROOT, 'store', 'config.json'), 'utf8'));
+  console.log(r.product === PRODUCT && updateUrl
+    ? `\nSigned version ${r.version}. To publish it, run npm run build:site and upload dist/site/sharedtabs to your website.`
+    : `\nSigned version ${r.version}. To publish it, create the GitHub release v${r.version} with these three files from dist/release:\n  ${r.file}\n  release.json\n  release.json.sig`);
 } catch (e) {
   console.error(`\n${e.code === 'ENOENT' ? `Not found: ${e.path}` : e.message}`);
   process.exitCode = 1;
