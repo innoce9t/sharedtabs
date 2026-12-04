@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>SharedTabs: report a problem</title>
+<link rel="stylesheet" href="ui.css">
+<body>
+  <main class="narrow">
+    <div class="brand"><img src="icons/48.png" alt=""><b>Shared<i>Tabs</i></b></div>
+    <div>
+      <h1>Report a problem</h1>
+      <p class="lead" style="margin-top:12px">Nothing is sent from here. You'll see the whole report first. Then you post it on GitHub or send it from your own email.</p>
+    </div>
+    <section class="card stack">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.600a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"/></svg>What went wrong</h2>
+      <label class="field"><span>Summary</span>
+        <input id="title" type="text" maxlength="120" placeholder="Popup says Not connected after restarting Chrome" autocomplete="off"></label>
+      <label class="field"><span>What happened</span>
+        <textarea id="happened" class="short" maxlength="3000" placeholder="What you did, and what you saw. Leave out passwords and anything private."></textarea></label>
+      <label class="field"><span>What you expected <span class="muted">(optional)</span></span>
+        <textarea id="expected" class="short" maxlength="1500"></textarea></label>
+    </section>
+    <section class="card stack">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>What the report includes</h2>
+      <p class="desc" style="margin:0">Versions, connection state and your settings choices. Never page content, tab titles, addresses or site lists.</p>
+      <label class="switch"><input type="checkbox" id="folder"> <span><strong>Include the bridge folder</strong><br><span class="small muted">Helps with setup problems. The path can contain your Windows user name.</span></span></label>
+      <pre id="preview" class="report" aria-label="The report"></pre>
+    </section>
+    <div class="card bar">
+      <button id="github" class="primary" disabled>Open a GitHub issue</button>
+      <button id="email" disabled hidden>Send by email</button>
+      <button id="copy">Copy report</button>
+      <span id="note" class="small muted" role="status">Describe the problem first.</span>
+    </div>
+  </main>
+  <script type="module" src="report.js"></script>
+  <script type="module" src="glow.js"></script>
+</body>
+</html>

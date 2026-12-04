@@ -1,3 +1,5 @@
+import { copyBridge, renderBridge } from './bridge.js';
+
 const $ = (id) => document.getElementById(id);
 const call = async (m) => {
   const r = await chrome.runtime.sendMessage(m);
@@ -16,6 +18,7 @@ async function load() {
   $('uploadFolders').hidden = s.uploads !== 'folders';
   $('indicator').checked = s.indicator;
   if ($('evaluate')) $('evaluate').checked = s.allowEvaluate;
+  bridge(s);
   if (dirty) return;
   $('folders').value = s.folders.join('\n');
   $('allowed').value = s.allowed.join('\n');
@@ -38,5 +41,17 @@ $('reset').onclick = async () => {
   $('blocked').value = (await call({ type: 'state' })).blocked.join('\n');
   $('done').textContent = 'Default blocked sites restored.';
 };
+function bridge(s) {
+  renderBridge($('bridgeinfo'), s);
+  $('bridgecopy').onclick = () => copyBridge($('bridgecopy'), s);
+  const l = s.link;
+  $('bridgehint').hidden = l.state === 'connected' && !!l.folder;
+  const setup = 'Run the SharedTabs setup, then turn this extension off and on in chrome://extensions.';
+  $('bridgehint').textContent = l.state !== 'connected'
+    ? (/not found|forbidden/i.test(l.detail) ? `Chrome can't find the bridge app on this computer. ${setup}` : l.detail || `Chrome has not started the bridge. ${setup}`)
+    : 'This bridge is older than this card and does not report its folder or start time. Update it to see them.';
+}
+// The bridge can connect, restart or gain agents while this page is open.
+setInterval(async () => { if (!document.hidden) bridge(await call({ type: 'state' })); }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 load();

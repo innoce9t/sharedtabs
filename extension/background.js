@@ -49,7 +49,11 @@ function connect() {
   link = { state: 'connecting', detail: '', clients: 0 };
   p.onMessage.addListener((m) => {
     if (port !== p) return;
-    if (m.type === 'ready') link = { ...link, state: 'connected', detail: '', bridge: m.bridge || '', features: m.features || ['files', 'gif'] }; // before 0.6.0 neither was sent
+    if (m.type === 'ready') { // before 0.6.0 neither bridge nor features was sent; older bridges send nothing after features
+      const text = (v) => (typeof v === 'string' ? v.slice(0, 500) : '');
+      const num = (v) => (Number.isFinite(v) ? v : 0);
+      link = { ...link, state: 'connected', detail: '', bridge: text(m.bridge), features: m.features || ['files', 'gif'], folder: text(m.folder), startedAt: num(m.startedAt), pid: num(m.pid), node: text(m.node) };
+    }
     else if (m.type === 'clients') link.clients = m.count;
     else if (m.type === 'fatal') link = { state: 'error', detail: m.error, clients: 0 };
     else if (m.type === 'req') onRequest(p, m);
@@ -1299,7 +1303,7 @@ const UI = {
     }
     const tabs = [];
     for (const groupId of session.groups) for (const t of await chrome.tabs.query({ groupId })) tabs.push({ id: t.id, title: t.title });
-    return { link, bridgeOld: link.state === 'connected' && older(link.bridge, WANT_BRIDGE), paused: local.paused, tab, tabs, permission: await permission(), allowed: local.allowed, blocked: local.blocked, allowEvaluate: local.allowEvaluate, uploads: local.uploads, folders: local.folders, indicator: local.indicator, consent: local.consent };
+    return { link, wantBridge: WANT_BRIDGE, version: chrome.runtime.getManifest().version, bridgeOld: link.state === 'connected' && older(link.bridge, WANT_BRIDGE), paused: local.paused, tab, tabs, permission: await permission(), allowed: local.allowed, blocked: local.blocked, allowEvaluate: local.allowEvaluate, uploads: local.uploads, folders: local.folders, indicator: local.indicator, consent: local.consent };
   },
   async share({ tabId }) {
     const t = await chrome.tabs.get(tabId);

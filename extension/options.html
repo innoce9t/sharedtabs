@@ -60,7 +60,14 @@
           <label class="switch"><input type="checkbox" id="evaluate"> <span><strong>JavaScript</strong><br><span class="small muted">Let agents run JavaScript on allowed sites. This bypasses the password and card field protections. Leave it off unless you need it.</span></span></label>
         </div>
         <!-- store:end -->
-        <p class="small" style="margin:0 24px"><a href="welcome.html">What agents can get and do</a></p>
+        <div class="card bridge">
+          <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4M16 12h4M8 8h8v8H8zM12 4v4M12 16v4"/></svg>Bridge</h2>
+          <p class="desc">The small app on this computer that Chrome starts to pass messages between agents and this extension.</p>
+          <dl id="bridgeinfo" class="facts"></dl>
+          <p class="small muted" id="bridgehint" hidden></p>
+          <p class="row" style="justify-content:flex-start"><button id="bridgecopy">Copy details</button> <a href="report.html" target="_blank">Report a problem</a></p>
+        </div>
+        <p class="small" style="margin:0 24px"><a href="welcome.html">What agents can get and do</a> · <a href="report.html" target="_blank">Report a problem</a></p>
       </div>
     </div>
     <div class="card bar">

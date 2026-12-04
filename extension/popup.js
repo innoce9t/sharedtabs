@@ -1,4 +1,5 @@
 import { BRIDGE_URL } from './config.js';
+import { copyBridge, renderBridge } from './bridge.js';
 
 const $ = (id) => document.getElementById(id);
 const call = async (m) => {
@@ -30,6 +31,10 @@ async function render() {
   $('oldbtn').onclick = () => run({ type: 'openUpdater' });
   $('oldlink').hidden = can || !BRIDGE_URL;
   $('oldlink').href = BRIDGE_URL;
+  const on = s.link.state === 'connected';
+  $('bridgesum').textContent = on ? `${s.link.bridge || 'before 0.6.0'} · ${s.link.clients ?? 0} agent${s.link.clients === 1 ? '' : 's'}` : LINK[s.link.state];
+  renderBridge($('bridgeinfo'), s);
+  $('bridgecopy').onclick = () => copyBridge($('bridgecopy'), s);
   const t = s.tab;
   $('share').textContent = t?.shared ? 'Stop sharing this tab' : 'Share this tab';
   $('share').className = t?.shared ? '' : 'primary';

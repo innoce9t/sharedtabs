@@ -10,6 +10,7 @@ const SRC = path.join(ROOT, 'extension');
 const OUT = path.join(ROOT, 'dist', 'store');
 const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'store', 'config.json'), 'utf8'));
 if (config.bridgeUrl && !/^https:\/\//.test(config.bridgeUrl)) throw new Error('bridgeUrl must be https');
+if (config.reportEmail && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(config.reportEmail)) throw new Error('reportEmail is not an email address');
 
 const files = new Map();
 (function read(dir, base = '') {
@@ -23,7 +24,7 @@ const files = new Map();
 const text = (name, fn) => files.set(name, Buffer.from(fn(files.get(name).toString('utf8'))));
 const strip = (s) => s.replace(/[ \t]*(\/\*|<!--) store:off (\*\/|-->)[\s\S]*?store:end (\*\/|-->)\n/g, '');
 for (const name of files.keys()) if (/\.(js|html)$/.test(name)) text(name, strip);
-text('config.js', (s) => s.replace("BRIDGE_URL = ''", `BRIDGE_URL = ${JSON.stringify(config.bridgeUrl || '')}`));
+text('config.js', (s) => s.replace("BRIDGE_URL = ''", `BRIDGE_URL = ${JSON.stringify(config.bridgeUrl || '')}`).replace("REPORT_EMAIL = ''", `REPORT_EMAIL = ${JSON.stringify(config.reportEmail || '')}`));
 text('manifest.json', (s) => {
   const m = JSON.parse(s);
   delete m.key;
@@ -57,3 +58,4 @@ const zip = path.join(ROOT, 'dist', `sharedtabs-${m.version}.zip`);
 fs.writeFileSync(zip, makeZip(files));
 console.log(`${zip}\n${files.size} files, ${fs.statSync(zip).size} bytes`);
 if (!config.bridgeUrl) console.log('Note: store/config.json has no bridgeUrl yet, so users get no link to the bridge app.');
+if (!config.reportEmail) console.log('Note: store/config.json has no reportEmail, so Report a problem offers GitHub only.');

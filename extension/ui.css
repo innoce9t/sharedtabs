@@ -170,3 +170,24 @@ ul.plain li::marker { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .card, .bar { background: #171717; backdrop-filter: none; } }
 @media (forced-colors: active) { h1 { color: CanvasText; background: none; } }
+
+/* Bridge card */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 12px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; user-select: text; }
+details.bridge > summary { cursor: pointer; list-style: none; }
+details.bridge > summary::-webkit-details-marker { display: none; }
+details.bridge > summary strong { display: flex; align-items: center; gap: 6px; }
+details.bridge > summary strong::after { content: ""; width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 2px 3px 4px; transition: transform .2s ease; }
+details.bridge[open] > summary strong::after { transform: rotate(225deg); margin-bottom: -3px; }
+details.bridge[open] > summary { margin-bottom: 12px; }
+body.popup .facts { gap: 4px 12px; }
+body.popup #bridgecopy { padding: 6px 12px; }
+
+/* Report a problem */
+.field { display: grid; gap: 6px; font-weight: 600; }
+.field > span { font-size: 13px; }
+.field .muted { font-weight: 400; }
+input[type=text] { font: inherit; width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle); color: var(--fg); transition: border-color .2s ease; }
+input[type=text]:focus { border-color: var(--accent); outline: none; }
+pre.report { margin: 0; max-height: 320px; overflow: auto; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle); font: 12px/1.6 "SF Mono", "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }

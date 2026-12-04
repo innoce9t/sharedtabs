@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BRIDGE_VERSION, ENDPOINT_DIR, EXTENSION_IDS, MAX_REQUEST, STATE_DIR, lineReader } from './shared.mjs';
 import { readUpload } from './files.mjs';
 import { lockPipeToCurrentUser } from './pipe-acl.mjs';
@@ -76,7 +77,8 @@ server.listen(pipe, async () => {
   early.clear();
   locked = true;
   fs.writeFileSync(endpointFile, JSON.stringify({ pipe, pid: process.pid, createdAt: Date.now() }));
-  toExtension({ type: 'ready', bridge: BRIDGE_VERSION, features: ['files', 'gif'] });
+  // folder, startedAt, pid and node are shown to the user in the popup and settings; nothing acts on them.
+  toExtension({ type: 'ready', bridge: BRIDGE_VERSION, features: ['files', 'gif'], folder: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), startedAt: Date.now(), pid: process.pid, node: process.versions.node });
   log('ready');
 });
 
