@@ -103,6 +103,15 @@
       </div>
     </div></section>
 
+    <section id="live"><div class="wrap">
+      <div class="head"><h2>Keeps up with live sites</h2><p class="lead">Dashboards, feeds, chats and modern web apps change while you look at them. SharedTabs lets an agent follow along instead of guessing.</p></div>
+      <div class="grid">
+        <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Acts the moment a page changes</h3><p>An agent can wait for a result, a button or a new value, and carries on as soon as it appears, not after a fixed pause.</p></div>
+        <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Reads only what changed</h3><p>On a page it has already read, an agent can ask for just the new and removed lines. Less to read, so fewer tokens.</p></div>
+        <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.300-5.600M20 4v5h-5"/></svg>Survives redraws</h3><p>When a site rebuilds a button that looks exactly the same, the agent's click still lands. If two lookalikes appear, it stops rather than guess.</p></div>
+      </div>
+    </div></section>
+
     <section id="control"><div class="wrap">
       <div class="head"><h2>You stay in control</h2><p class="lead">Nothing is shared or allowed until you choose it.</p></div>
       <div class="grid">
@@ -174,7 +183,7 @@ Tell me what you are about to do, and ask me before you run setup or change any 
       <details><summary>Which agents work?</summary><p>It's been tested with Hermes Agent. Other agents that can run a local MCP server on Windows should work too. Setup can connect Hermes, Claude Desktop, Claude Code, Cursor and Codex when it finds them, and prints the settings for any other.</p></details>
       <details><summary>Is it safe?</summary><p>It limits what an agent can reach, but agents make mistakes and web pages can try to trick them. Watch them with anything important, use Allow specific rather than Allow all, and leave uploads off until you need them. Anyone who can message your agent can ask it to use the tabs you share. Programs running under your Windows account could connect to the bridge, so run only software you trust.</p></details>
       <details><summary>Why does Chrome show a debugging banner?</summary><p>Chrome shows it while an agent is clicking, typing or taking screenshots. That permission is how SharedTabs sends real input. Pressing Cancel on the banner stops agents.</p></details>
-      <details><summary>How do updates work?</summary><p>Chrome updates the extension. When the bridge needs updating, the popup says so. Nothing updates behind your back.</p></details>
+      <details><summary>How do updates work?</summary><p>Chrome updates the extension. When the bridge needs updating, the popup says so: double-click Update SharedTabs, and it installs the new version only if it carries a valid signature from SharedTabs. Nothing updates behind your back.</p></details>
       <details><summary>Does it work on Mac or Linux?</summary><p>Not yet. Windows only.</p></details>
       <details><summary>Can I use the code?</summary><p>Yes. SharedTabs is open source under the GNU AGPL 3.0, with credit to Ahsan Nawazish. If you share a changed version, share its source under the same licence and keep the credit. The source and full terms are <a href="https://github.com/innoce9t/sharedtabs">on GitHub</a>.</p></details>
       <details><summary>How do I remove it?</summary><p>Double-click Remove SharedTabs, remove the extension in chrome://extensions, remove shared-tabs from your agent, and delete the folder.</p></details>
