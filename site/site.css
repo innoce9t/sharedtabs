@@ -265,3 +265,56 @@ details:hover, details[open] { border-color: rgba(var(--accent-rgb), .45); }
 [data-motion="off"] { scroll-behavior: auto; }
 [data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition: none !important; }
 @media (forced-colors: active) { .shimmer { color: CanvasText; background: none; } }
+
+/* The one-line installer at the top, and the moving background behind it */
+main { position: relative; }
+.hero { position: relative; z-index: 1; }
+.hero-bg { position: absolute; inset: 0 0 auto; height: 980px; overflow: hidden; pointer-events: none; z-index: 0; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.hero-bg .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; will-change: transform; }
+.hero-bg .o1 { width: 520px; height: 520px; left: -140px; top: -120px; background: radial-gradient(circle, rgba(var(--accent-rgb), .75), transparent 70%); }
+.hero-bg .o2 { width: 460px; height: 460px; right: -120px; top: 40px; background: radial-gradient(circle, rgba(139, 92, 246, .7), transparent 70%); }
+.hero-bg .o3 { width: 380px; height: 380px; left: 42%; top: 360px; background: radial-gradient(circle, rgba(56, 189, 248, .45), transparent 70%); }
+.hero-bg .grid-lines { position: absolute; inset: 0; opacity: .35; background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px); background-size: 64px 64px; -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000, transparent); mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000, transparent); }
+.hero-bg .chip { position: absolute; display: none; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--border); background: rgba(20, 20, 24, .55); color: rgba(255, 255, 255, .45); font-size: 12.5px; white-space: nowrap; backdrop-filter: blur(6px); }
+.hero-bg .chip i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .25); }
+.hero-bg .chip.on { border-color: rgba(var(--accent-rgb), .45); color: rgba(255, 255, 255, .75); box-shadow: 0 0 24px rgba(var(--accent-rgb), .18); }
+.hero-bg .chip.on i { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.js .hero-bg .chip { display: inline-flex; opacity: 0; }
+
+.install { max-width: 760px; padding: 20px 22px; border-radius: 20px; border: 1px solid var(--border); background: rgba(16, 16, 20, .7); box-shadow: 0 18px 60px rgba(0, 0, 0, .45), 0 0 0 1px rgba(var(--accent-rgb), .08); backdrop-filter: blur(24px); }
+.i-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.i-tabs { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--border-subtle); }
+.i-tabs button { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); padding: 6px 16px; border: 0; border-radius: 9px; background: none; cursor: pointer; transition: background .2s, color .2s; }
+.i-tabs button[aria-selected="true"] { color: #fff; background: var(--solid); }
+.i-panel { margin-top: 14px; }
+.i-panel[hidden] { display: none; }
+.i-label { display: block; color: var(--muted); font-size: 13.5px; margin-bottom: 8px; }
+.i-cmd { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 14px; border: 1px solid var(--border); background: rgba(0, 0, 0, .55); }
+.i-cmd code { flex: 1; min-width: 0; color: #e8ebff; font: 14.5px/1.5 "SF Mono", "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+.i-cmd code::before { content: "> "; color: var(--accent); }
+.i-foot { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) {
+  .install { padding: 16px; }
+  .i-cmd { flex-direction: column; align-items: stretch; }
+  .i-cmd .btn { width: 100%; }
+  .hero-bg .orb { filter: blur(50px); }
+}
+@media (forced-colors: active) { .i-tabs button[aria-selected="true"] { outline: 3px solid Highlight; } }
+.i-cmd code { background: none; border: 0; padding: 0; }
+@media (max-width: 1180px) { .hero-bg .chip { display: none !important; } }
+/* The top is centred; the install box keeps its own text left-aligned so the command reads naturally. */
+.hero { text-align: center; justify-items: center; }
+.hero .lead { margin-left: auto; margin-right: auto; }
+.hero .actions { justify-content: center; }
+.hero .install { width: 100%; text-align: left; }
+.hero .demo { justify-self: stretch; text-align: left; }
+@media (max-width: 1280px) { .hero-bg .chip { display: none !important; } }
+/* Add to Chrome: white, and on hover it fills from the bottom with Chrome's colours */
+.btn.chrome { position: relative; isolation: isolate; overflow: hidden; gap: 12px; padding-left: 18px; background: #fff; color: #111; border-color: #fff; }
+.btn.chrome::before { content: ""; position: absolute; inset: -2px; z-index: -1; background: linear-gradient(100deg, #EA4335 0%, #EA4335 25%, #FBBC04 25%, #FBBC04 50%, #34A853 50%, #34A853 75%, #4285F4 75%); transform: scaleY(0); transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.btn.chrome:hover, .btn.chrome:focus-visible { color: #fff; background: #fff; border-color: #fff; box-shadow: 0 10px 30px rgba(66, 133, 244, .4); text-decoration: none; }
+.btn.chrome:hover::before, .btn.chrome:focus-visible::before { transform: scaleY(1); }
+.btn.chrome span { text-shadow: 0 0 0 transparent; transition: text-shadow .3s; }
+.btn.chrome:hover span, .btn.chrome:focus-visible span { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.btn.chrome .chrome-logo { width: 24px; height: 24px; stroke: none; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.btn.chrome:hover .chrome-logo { transform: rotate(120deg); }

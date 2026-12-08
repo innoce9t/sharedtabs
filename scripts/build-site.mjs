@@ -48,15 +48,23 @@ if (updatePath && fs.existsSync(sigFile)) {
   put(`${updatePath}/download/v${version}/${manifest.file}`, zip);
   signed = true;
 }
-// The Mac installer checks the same signature, so it is published only with a signed release.
+// The one-line installers check the same signature, so they are published only with a signed release.
+const ASCII = /^[\x09\x0a\x20-\x7e]*$/;
 if (signed) {
-  const fill = { UPDATE_URL: config.updateUrl.replace(/\/+$/, ''), PUBLIC_KEY: fs.readFileSync(path.join(ROOT, 'store', 'update-key.pub'), 'utf8').trim() };
-  if (!/^https:\/\/[\w./-]+$/.test(fill.UPDATE_URL) || !/^[A-Za-z0-9+/=]+$/.test(fill.PUBLIC_KEY)) throw new Error('The update address or key can not go in install.sh.');
-  const sh = fs.readFileSync(path.join(ROOT, 'bridge', 'install.sh'), 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (m, k) => {
-    if (!(k in fill)) throw new Error(`Unknown placeholder ${m} in install.sh`);
-    return fill[k];
-  });
-  put('install.sh', sh);
+  const verify = fs.readFileSync(path.join(ROOT, 'bridge', 'verify-download.mjs'), 'utf8').replace(/\r\n/g, '\n').trim();
+  const fill = { UPDATE_URL: config.updateUrl.replace(/\/+$/, ''), PUBLIC_KEY: fs.readFileSync(path.join(ROOT, 'store', 'update-key.pub'), 'utf8').trim(), VERIFY: verify };
+  if (!/^https:\/\/[\w./-]+$/.test(fill.UPDATE_URL) || !/^[A-Za-z0-9+/=]+$/.test(fill.PUBLIC_KEY)) throw new Error('The update address or key can not go in the installers.');
+  // It sits inside a bash here-document and a PowerShell here-string, which end at these lines.
+  if (/^(VERIFY|'@)/m.test(verify) || !ASCII.test(verify)) throw new Error('verify-download.mjs can not go in the installers.');
+  for (const f of ['install.sh', 'install.ps1']) {
+    const text = fs.readFileSync(path.join(ROOT, 'bridge', f), 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (m, k) => {
+      if (!(k in fill)) throw new Error(`Unknown placeholder ${m} in ${f}`);
+      return fill[k];
+    });
+    // PowerShell 5.1 reads a download with no charset as Latin-1, so both stay plain ASCII.
+    if (!ASCII.test(text)) throw new Error(`${f} must be plain ASCII.`);
+    put(f, f.endsWith('.ps1') ? text.replace(/\n/g, '\r\n') : text);
+  }
 }
 // Their names stay the same, so caches must check for a newer one: an old copy would not match the SHA-256 on the page,
 // and an old release.json would hide the update.
@@ -67,14 +75,14 @@ put('.htaccess', `<IfModule mod_headers.c>
   <FilesMatch "^release\\.json(\\.sig)?$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <Files "install.sh">
+  <FilesMatch "^install\\.(sh|ps1)$">
     Header set Cache-Control "no-cache"
-  </Files>
+  </FilesMatch>
 </IfModule>
 <IfModule mod_mime.c>
-  <Files "install.sh">
+  <FilesMatch "^install\\.(sh|ps1)$">
     ForceType "text/plain; charset=utf-8"
-  </Files>
+  </FilesMatch>
 </IfModule>
 `);
 
@@ -106,10 +114,12 @@ const id = /^[a-p]{32}$/.test(config.storeId || '') ? config.storeId : '';
 // The link works only once Google has published the item.
 const live = !!id && config.storeLive === true;
 const store = `https://chromewebstore.google.com/detail/${id}`;
+// A simple Chrome mark for the store button: three sectors around a blue centre, on a white disc so it stays clear when the button fills with colour.
+const CHROME_LOGO = `<svg class="chrome-logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fff"/><path d="M24 24 6.68 14A20 20 0 0 1 41.32 14Z" fill="#EA4335"/><path d="M24 24 41.32 14A20 20 0 0 1 24 44Z" fill="#FBBC04"/><path d="M24 24 24 44A20 20 0 0 1 6.68 14Z" fill="#34A853"/><circle cx="24" cy="24" r="9.5" fill="#fff"/><circle cx="24" cy="24" r="7.5" fill="#4285F4"/></svg>`;
 const values = {
   HEAD: head('SharedTabs: AI agents, only in the tabs you share', 'A Chrome extension that lets an AI agent on your computer work only in the tabs you share, on sites you allow. Works with local MCP agents. Windows and Mac, free.', BASE, true),
   FOOTER: footer,
-  STORE_BUTTON: live ? `<a class="btn main" href="${store}">Add to Chrome</a>` : '<span class="soon">Coming to the Chrome Web Store</span>',
+  STORE_BUTTON: live ? `<a class="btn chrome" href="${store}">${CHROME_LOGO}<span>Add to Chrome</span></a>` : '<span class="soon">Coming to the Chrome Web Store</span>',
   STORE_STEP: live ? `From the <a href="${store}">Chrome Web Store</a>.` : 'Coming to the Chrome Web Store.',
   ZIP: `${BASE}sharedtabs-bridge.zip?v=${version}`,
   VERSION: version,

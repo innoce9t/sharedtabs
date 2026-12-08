@@ -28,9 +28,11 @@ jobs:
 
       - name: Installer downloads and checks the live release
         run: |
-          key=$(cat store/update-key.pub)
-          url=$(node -p "require('./store/config.json').updateUrl")
-          sed -e "s|{{UPDATE_URL}}|$url|" -e "s|{{PUBLIC_KEY}}|$key|" bridge/install.sh > "$RUNNER_TEMP/install.sh"
+          node -e "
+            const fs = require('fs');
+            const fill = { UPDATE_URL: require('./store/config.json').updateUrl, PUBLIC_KEY: fs.readFileSync('store/update-key.pub', 'utf8').trim(), VERIFY: fs.readFileSync('bridge/verify-download.mjs', 'utf8').trim() };
+            fs.writeFileSync(process.argv[1], fs.readFileSync('bridge/install.sh', 'utf8').replace(/[{][{](\w+)[}][}]/g, (m, k) => fill[k]));
+          " "$RUNNER_TEMP/install.sh"
           export SHAREDTABS_DIR="$RUNNER_TEMP/SharedTabs"
           # The live release may be older than this branch and refuse to set up on a Mac; the download and signature are what is checked here.
           /bin/bash "$RUNNER_TEMP/install.sh" > "$RUNNER_TEMP/out.txt" 2>&1 || true

@@ -13,14 +13,38 @@
   </div><div class="progress" aria-hidden="true"></div></header>
 
   <main id="main">
+    <div class="hero-bg" aria-hidden="true">
+      <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>
+      <div class="grid-lines"></div>
+      <span class="chip"><i></i>jobs.example</span><span class="chip on"><i></i>docs.example</span><span class="chip"><i></i>mail.example</span>
+      <span class="chip on"><i></i>shop.example</span><span class="chip"><i></i>news.example</span><span class="chip on"><i></i>crm.example</span>
+      <span class="chip"><i></i>maps.example</span><span class="chip"><i></i>wiki.example</span>
+    </div>
     <div class="wrap hero">
       <h1><span class="shimmer">AI agents, only in the tabs you share</span></h1>
       <p class="lead">SharedTabs lets an AI agent on your own computer work in the Chrome tabs you choose, signed in as you, and nothing else.</p>
       <div class="actions">
         {{STORE_BUTTON}}
-        <a class="btn" href="{{ZIP}}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download the bridge</a>
       </div>
-      <p class="note">Free. Windows 10 or 11 or macOS, Chrome, and Node.js 20 or newer. No administrator rights.</p>
+      <div class="install" id="install">
+        <div class="i-head">
+          <b>Install the bridge with one line</b>
+          <div class="i-tabs" role="tablist" aria-label="Your computer" hidden>
+            <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
+            <button type="button" role="tab" data-os="mac" aria-selected="false">Mac</button>
+          </div>
+        </div>
+        <div class="i-panel" data-os="win" role="tabpanel">
+          <span class="i-label">Windows: paste into PowerShell</span>
+          <div class="i-cmd"><code id="cmd-win">irm https://ahsan.live/sharedtabs/install.ps1 | iex</code><button class="btn small" data-copy="cmd-win" hidden>Copy</button></div>
+        </div>
+        <div class="i-panel" data-os="mac" role="tabpanel">
+          <span class="i-label">Mac: paste into Terminal</span>
+          <div class="i-cmd"><code id="cmd-mac">/bin/bash -c "$(curl -fsSL https://ahsan.live/sharedtabs/install.sh)"</code><button class="btn small" data-copy="cmd-mac" hidden>Copy</button></div>
+        </div>
+        <p class="i-foot">It checks the download's signature, installs into your user folder and runs setup, which asks before connecting each agent. <a href="{{ZIP}}" download>Or download the zip</a>.</p>
+      </div>
+      <p class="note">Free. Windows 10 or 11 or macOS, Chrome, and <a href="https://nodejs.org">Node.js</a> 20 or newer. No administrator rights.</p>
       <section class="demo" id="demo" aria-label="Interactive demo">
         <div class="d-tabs" role="group" aria-label="Choose which tabs to share">
           <button type="button" class="d-tab" data-tab="jobs"><span class="d-dot"></span><span><b>Job form</b><small></small></span></button>
@@ -130,8 +154,7 @@
           <div class="stepbar"><span></span><div><i></i></div></div>
           <ol class="steps">
             <li><div><b>Install Node.js</b><p>Version 20 or newer, from <a href="https://nodejs.org">nodejs.org</a>. Choose LTS.</p></div></li>
-            <li><div><b>Download the bridge and unzip it</b><p>Somewhere permanent, such as <code>C:\Users\you\SharedTabs</code>. Don't run it inside the zip.</p></div></li>
-            <li><div><b>Double-click “Set up SharedTabs”</b><p>Answer <code>y</code> for each agent to connect. Windows may warn that the file came from the internet. Continue only if you downloaded it from here.</p></div></li>
+            <li><div><b>Install the bridge</b><p>Paste <a href="#install">the line at the top of this page</a> into PowerShell on Windows or Terminal on a Mac, and answer <code>y</code> for each agent to connect. Or download the zip, unzip it somewhere permanent such as <code>C:\Users\you\SharedTabs</code>, and double-click “Set up SharedTabs”.</p></div></li>
             <li><div><b>Add the extension to Chrome</b><p>{{STORE_STEP}} Its popup should say Connected.</p></div></li>
             <li><div><b>Agree, and choose sites</b><p>Read the page that opens. Then pick which sites agents may use in Settings.</p></div></li>
             <li><div><b>Restart your agent and share a tab</b><p>Click the SharedTabs icon, choose Share this tab, and ask your agent to summarise it.</p></div></li>
@@ -149,10 +172,6 @@ Tell me what you are about to do, and ask me before you run setup or change any 
           <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download</h3><p>Bridge {{VERSION}}, {{SIZE}}. Contains readable source code and no installers.</p>
             <div style="margin-top:16px"><a class="btn main" href="{{ZIP}}" download>Download the bridge</a></div>
             <p class="hash">SHA-256 {{SHA}}</p>
-          </div>
-          <div class="card" id="mac"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H4zM9 20h6M12 16v4"/></svg>On a Mac</h3><p>Instead of steps 2 and 3, paste this into Terminal. It checks the signature, puts the bridge in a SharedTabs folder in your home folder, and runs setup.</p>
-            <pre id="maccmd">/bin/bash -c "$(curl -fsSL https://ahsan.live/sharedtabs/install.sh)"</pre>
-            <div class="copy"><span class="note">Needs Node.js 20 or newer.</span><button class="btn small" data-copy="maccmd" hidden>Copy</button></div>
           </div>
         </div>
         <div class="card c12 coffee" id="coffee">
@@ -188,7 +207,7 @@ Tell me what you are about to do, and ask me before you run setup or change any 
       <details><summary>Is it safe?</summary><p>It limits what an agent can reach, but agents make mistakes and web pages can try to trick them. Watch them with anything important, use Allow specific rather than Allow all, and leave uploads off until you need them. Anyone who can message your agent can ask it to use the tabs you share. Programs running under your Windows account could connect to the bridge, so run only software you trust.</p></details>
       <details><summary>Why does Chrome show a debugging banner?</summary><p>Chrome shows it while an agent is clicking, typing or taking screenshots. That permission is how SharedTabs sends real input. Pressing Cancel on the banner stops agents.</p></details>
       <details><summary>How do updates work?</summary><p>Chrome updates the extension. When the bridge needs updating, the popup says so: double-click Update SharedTabs, and it installs the new version only if it carries a valid signature from SharedTabs. Nothing updates behind your back.</p></details>
-      <details><summary>Does it work on Mac or Linux?</summary><p>On a Mac, yes: paste the line under <a href="#mac">On a Mac</a> into Terminal. Linux isn't supported yet.</p></details>
+      <details><summary>Does it work on Mac or Linux?</summary><p>On a Mac, yes: paste <a href="#install">the Mac line at the top of the page</a> into Terminal. Linux isn't supported yet.</p></details>
       <details><summary>Can I use the code?</summary><p>Yes. SharedTabs is open source under the GNU AGPL 3.0, with credit to Ahsan Nawazish. If you share a changed version, share its source under the same licence and keep the credit. The source and full terms are <a href="https://github.com/innoce9t/sharedtabs">on GitHub</a>.</p></details>
       <details><summary>How do I remove it?</summary><p>Double-click Remove SharedTabs, remove the extension in chrome://extensions, remove shared-tabs from your agent, and delete the folder.</p></details>
     </div></section>

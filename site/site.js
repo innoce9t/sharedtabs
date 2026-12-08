@@ -13,6 +13,32 @@ for (const b of document.querySelectorAll('[data-copy]')) {
     timer = setTimeout(() => { b.textContent = label; }, 2000);
   });
 }
+// The one-line installer: a tab for each system, starting with the visitor's. Without this both lines show.
+const install = document.getElementById('install');
+if (install) {
+  const tabs = [...install.querySelectorAll('[role="tab"]')];
+  const show = (os, focus) => {
+    for (const t of tabs) {
+      const on = t.dataset.os === os;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    }
+    for (const p of install.querySelectorAll('.i-panel')) p.hidden = p.dataset.os !== os;
+    install.dataset.os = os;
+  };
+  const mac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
+  install.querySelector('.i-tabs').hidden = false;
+  show(mac ? 'mac' : 'win');
+  for (const t of tabs) {
+    t.addEventListener('click', () => show(t.dataset.os));
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      show(tabs[(tabs.indexOf(t) + 1) % tabs.length].dataset.os, true);
+    });
+  }
+}
 let queued = false;
 addEventListener('pointermove', (e) => {
   if (queued) return;

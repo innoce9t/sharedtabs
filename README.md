@@ -26,7 +26,9 @@ Most people should follow the steps at [ahsan.live/sharedtabs](https://ahsan.liv
 3. Agree on the page that opens, then choose allowed sites in Settings.
 4. Restart your agent. For an agent that setup didn't connect, add the server it printed.
 
-On a Mac, run `npm run setup` in Terminal; any terminal works. People installing the download on a Mac use the one-line installer on the website (`bridge/install.sh`, filled in by `npm run build:site`).
+On a Mac, run `npm run setup` in Terminal; any terminal works.
+
+Most people install with the one-line installers on the website: `bridge/install.ps1` (Windows) and `bridge/install.sh` (Mac). They share `bridge/verify-download.mjs`, which keeps a download only if it is signed with the release key; `npm run build:site` puts it inside both, fills in the address and key, and publishes them only with a signed release.
 
 If you move this folder or update Node to a new location, run step 1 again.
 

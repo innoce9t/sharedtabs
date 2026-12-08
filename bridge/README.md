@@ -25,15 +25,21 @@ You don't need administrator rights.
 
 Something not right? Double-click **Check SharedTabs**. It says what's left to do and changes nothing.
 
-### On a Mac
+### Or with one line
 
-Instead of steps 1 and 2, open Terminal and paste this line:
+Instead of steps 1 and 2, paste one line. On Windows, in PowerShell:
+
+```powershell
+irm https://ahsan.live/sharedtabs/install.ps1 | iex
+```
+
+On a Mac, in Terminal:
 
 ```sh
 /bin/bash -c "$(curl -fsSL https://ahsan.live/sharedtabs/install.sh)"
 ```
 
-It downloads the bridge, checks that it is signed by the makers of SharedTabs, puts it in a `SharedTabs` folder in your home folder, and runs setup. Then do steps 3 to 7. In that folder, **Set up SharedTabs**, **Check SharedTabs**, **Update SharedTabs** and **Remove SharedTabs** open in Terminal when you double-click them.
+It downloads the bridge, checks that it is signed by the makers of SharedTabs, puts it in a `SharedTabs` folder in your user folder, and runs setup. If SharedTabs is already there, it looks for an update instead. Then do steps 3 to 7. On a Mac, **Set up SharedTabs**, **Check SharedTabs**, **Update SharedTabs** and **Remove SharedTabs** in that folder open in Terminal when you double-click them.
 
 ## Or ask your AI to install it
 

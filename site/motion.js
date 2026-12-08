@@ -246,15 +246,55 @@ items.forEach((li, i) => {
 tally();
 
 // ---- Everything below is only movement ----
+// The background of the top: tabs drift by, and now and then one is shared, as the extension does.
+const bg = $('.hero-bg');
+const chips = bg ? $$('.chip', bg) : [];
+// Along both edges, below the headline and clear of the centred text and install box. [left %, top px]
+const SPOTS = [[3, 230], [88, 200], [6, 380], [86, 350], [2, 520], [90, 500], [5, 660], [87, 650]];
+chips.forEach((c, i) => gsap.set(c, { left: `${SPOTS[i % SPOTS.length][0]}%`, top: SPOTS[i % SPOTS.length][1] }));
+function backgroundMotion() {
+  if (!bg) return;
+  for (const [i, o] of $$('.orb', bg).entries()) {
+    gsap.to(o, { x: () => gsap.utils.random(-160, 160), y: () => gsap.utils.random(-110, 110), scale: () => gsap.utils.random(0.85, 1.25), duration: 9 + i * 2.5, ease: 'sine.inOut', repeat: -1, repeatRefresh: true, yoyo: true });
+  }
+  chips.forEach((c, i) => {
+    gsap.fromTo(c, { opacity: 0, y: 30 }, { opacity: c.classList.contains('on') ? 0.9 : 0.55, y: 0, duration: 1.4, delay: 0.5 + i * 0.12 });
+    gsap.to(c, { y: '-=24', x: `+=${gsap.utils.random(-14, 14)}`, rotation: gsap.utils.random(-3, 3), duration: gsap.utils.random(4, 7), ease: 'sine.inOut', repeat: -1, yoyo: true, delay: 1.5 + i * 0.2 });
+  });
+  // Sharing and unsharing: a tab lights up, another goes quiet.
+  const share = () => {
+    const off = chips.filter((c) => !c.classList.contains('on'));
+    const on = chips.filter((c) => c.classList.contains('on'));
+    const a = gsap.utils.random(off); const b = on.length > 2 ? gsap.utils.random(on) : null;
+    if (a) { a.classList.add('on'); gsap.fromTo(a, { scale: 1.18 }, { scale: 1, opacity: 0.9, duration: 0.9, ease: 'elastic.out(1, .55)' }); }
+    if (b) { b.classList.remove('on'); gsap.to(b, { opacity: 0.55, duration: 0.6 }); }
+    gsap.delayedCall(gsap.utils.random(2.2, 3.6), share);
+  };
+  gsap.delayedCall(3, share);
+  // Depth: the background follows the mouse a little, and falls behind as the page scrolls.
+  if (mouse) {
+    const layers = [[$('.o1', bg), 40], [$('.o2', bg), -30], [$('.o3', bg), 22], [$('.grid-lines', bg), 10]].filter(([el]) => el);
+    const movers = layers.map(([el, d]) => [gsap.quickTo(el, 'xPercent', { duration: 1.2, ease: 'power3' }), gsap.quickTo(el, 'yPercent', { duration: 1.2, ease: 'power3' }), d]);
+    addEventListener('pointermove', (e) => {
+      const x = e.clientX / innerWidth - 0.5; const y = e.clientY / innerHeight - 0.5;
+      for (const [mx, my, d] of movers) { mx(x * d / 4); my(y * d / 4); }
+    }, { passive: true });
+  }
+  gsap.to(bg, { yPercent: 18, opacity: 0.4, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.5 } });
+}
+
 if (still) {
   gsap.set('.hero > *', { opacity: 1 });
+  chips.forEach((c) => gsap.set(c, { opacity: c.classList.contains('on') ? 0.9 : 0.55 }));
   root.classList.add('ready');
 } else {
   const intro = gsap.timeline({ onComplete: () => { gsap.set('.hero > *', { clearProps: 'transform' }); } });
   intro.set('.hero > *', { opacity: 0 });
   intro.add(() => root.classList.add('ready'));
   intro.fromTo('.hero h1', { opacity: 0, y: 46 }, { opacity: 1, y: 0, duration: 1 }, 0.05);
-  intro.fromTo('.hero .lead, .hero .actions, .hero > .note', { opacity: 0, y: 26 }, { opacity: 1, y: 0, stagger: 0.12 }, 0.3);
+  intro.fromTo('.hero .lead, .hero .actions, .hero .install, .hero > .note', { opacity: 0, y: 26 }, { opacity: 1, y: 0, stagger: 0.12 }, 0.3);
+  intro.fromTo('.hero-bg .orb', { opacity: 0, scale: 0.6 }, { opacity: 0.5, scale: 1, duration: 2, stagger: 0.25, ease: 'power2.out' }, 0);
+  intro.add(backgroundMotion, 0.2);
   intro.fromTo(demo, { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 1.1 }, 0.6);
 
   // Show what it does once, unless the visitor has already started.

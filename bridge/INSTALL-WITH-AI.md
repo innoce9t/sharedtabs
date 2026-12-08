@@ -19,7 +19,7 @@ All commands run in **this folder**. Each prints one JSON object. No administrat
 
 - The folder should be permanent and belong to the user, such as `C:\Users\<name>\SharedTabs` (on a Mac, `~/SharedTabs`), not Downloads, Temp or inside a zip.
 - If the user gave you a SHA-256 from the download page, compare it with the zip **before** unzipping: `Get-FileHash <zip>` (on a Mac, `shasum -a 256 <zip>`). If it differs, stop.
-- On a Mac, the user can instead run the one-line installer from https://ahsan.live/sharedtabs/, which checks the signature and runs setup. If you run it for them, ask first; it prints the same JSON as step 2 when it has no terminal to ask in.
+- The user can instead run the one-line installer from https://ahsan.live/sharedtabs/ (PowerShell on Windows, Terminal on a Mac), which checks the signature and runs setup. If you run it for them, ask first; with no console to ask in, it prints the same JSON as step 2 and connects nothing.
 - Run `node --version`. It must be 20 or newer. If Node.js is missing, ask the user to install it from https://nodejs.org, or ask before you install it.
 
 ## 2. Set up
