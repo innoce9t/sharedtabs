@@ -7,7 +7,7 @@ const xy = {
   y: { type: 'number', description: 'Y in the latest screenshot (CSS pixels from the top)' },
 };
 const maxChars = { type: 'integer', minimum: 500, maximum: 60000 };
-const modifiers = { type: 'string', description: 'Keys held down, e.g. "ctrl" or "ctrl+shift"' };
+const modifiers = { type: 'string', description: 'Keys held down, e.g. "ctrl" or "ctrl+shift". On a Mac use "meta" (Cmd) where Windows uses ctrl, such as to open a link in a new tab: ctrl+click there opens the context menu.' };
 const limit = { type: 'integer', minimum: 1, maximum: 200 };
 const tool = (name, description, properties = {}, required = [], readOnly = false) => ({
   name,

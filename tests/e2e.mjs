@@ -75,7 +75,7 @@ const server = http.createServer((q, r) => {
     <script>let down=null;knob.onmousedown=e=>{down=e.clientX};onmousemove=e=>{if(down!==null)knob.style.left=(e.clientX-down)+'px'};onmouseup=()=>{if(down!==null){down=null;o.textContent='knob '+parseInt(knob.style.left)}};
     card.ondragstart=e=>e.dataTransfer.setData('text/plain','card!');bin.ondragover=e=>e.preventDefault();bin.ondrop=e=>{e.preventDefault();o.textContent='binned '+e.dataTransfer.getData('text/plain')};
     zone.ondragover=e=>e.preventDefault();zone.ondrop=e=>{e.preventDefault();o.textContent='dropped '+[...e.dataTransfer.files].map(f=>f.name+':'+f.size).join()};
-    mod.onclick=e=>{o.textContent='mod '+[e.ctrlKey,e.shiftKey,e.detail]};line.onclick=()=>{o.textContent='sel '+getSelection()};
+    mod.onclick=e=>{o.textContent='mod '+[e.altKey,e.shiftKey,e.detail]};line.onclick=()=>{o.textContent='sel '+getSelection()};
     onkeydown=e=>{if(e.key==='ArrowDown')window.k=(window.k||0)+1,o.textContent='downs '+k};console.error('bad thing');console.log('fine thing')</script>`); }
   if (q.url === '/upload') { r.setHeader('content-type', 'text/html'); return r.end(`<!doctype html><title>Upload</title>
     <label for=f>CV</label><input id=f type=file style="display:none" onchange="show(this)">
@@ -451,7 +451,7 @@ try {
   });
   await step('modifiers, triple click, repeated keys', async () => {
     const t = await reload();
-    await mcp.tool('click', { tabId: tab, ref: refOf(t, 'Modkey'), modifiers: 'ctrl+shift', clicks: 2 });
+    await mcp.tool('click', { tabId: tab, ref: refOf(t, 'Modkey'), modifiers: 'alt+shift', clicks: 2 }); // not ctrl: on a Mac, ctrl+click opens the context menu
     assert.match(await read(), /mod true,true,2/);
     const p = await page('/play'); const at = await p.eval(`(() => { const r = line.getBoundingClientRect(); return { x: r.x + 30, y: r.y + 8 }; })()`); p.close();
     await mcp.tool('click', { tabId: tab, ...at, clicks: 3 });
@@ -504,7 +504,7 @@ try {
     assert.equal(await count(), 0);
     await ui({ type: 'setIndicator', on: true });
   });
-  await step('resize the window', async () => assert.match((await mcp.tool('resize_window', { tabId: tab, width: 1000, height: 760 })).text, /1000 x 760/));
+  await step('resize the window', async () => assert.match((await mcp.tool('resize_window', { tabId: tab, width: 1000, height: 600 })).text, /1000 x 600/)); // fits the small screens of test machines
   await step('record and save a GIF', async () => {
     await mcp.tool('record', { tabId: tab, action: 'start' });
     await mcp.tool('click', { tabId: tab, ref: refOf(await read(), 'Press me') });
