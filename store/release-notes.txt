@@ -1,1 +1,1 @@
-Agents can now follow live pages: wait returns the moment text, a button or a value changes, get_changes returns only what changed, and buttons a site redraws keep working. Clicks and key presses finish sooner.
+SharedTabs now works on a Mac too: paste one line into Terminal to install the bridge (see ahsan.live/sharedtabs). On Windows nothing changes, apart from clearer wording.
