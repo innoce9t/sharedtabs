@@ -7,13 +7,29 @@ import path from 'node:path';
 
 export const SERVER = 'shared-tabs';
 
+const WIN = process.platform === 'win32';
+// Where agents installed with Homebrew or npm usually are on a Mac, when PATH comes from a bare environment.
+const MAC_BINS = ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.npm-global', 'bin')];
+
 function onPath(name) {
-  for (const d of (process.env.PATH || '').split(path.delimiter).filter((x) => path.isAbsolute(x))) {
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter((x) => path.isAbsolute(x));
+  if (!WIN) {
+    for (const d of [...dirs, ...MAC_BINS]) {
+      const f = path.join(d, name);
+      try { fs.accessSync(f, fs.constants.X_OK); if (fs.statSync(f).isFile()) return f; } catch { /* not here */ }
+    }
+    return null;
+  }
+  for (const d of dirs) {
     for (const ext of ['exe', 'cmd']) { const f = path.join(d, `${name}.${ext}`); if (fs.existsSync(f)) return f; }
   }
   return null;
 }
 function claudeDesktop() {
+  if (!WIN) {
+    const d = path.join(os.homedir(), 'Library', 'Application Support', 'Claude');
+    return fs.existsSync(d) ? path.join(d, 'claude_desktop_config.json') : null;
+  }
   const packages = path.join(process.env.LOCALAPPDATA || '', 'Packages');
   try {
     for (const p of fs.readdirSync(packages)) { // the packaged app keeps its settings in its own folder

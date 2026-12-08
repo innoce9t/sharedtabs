@@ -48,6 +48,16 @@ if (updatePath && fs.existsSync(sigFile)) {
   put(`${updatePath}/download/v${version}/${manifest.file}`, zip);
   signed = true;
 }
+// The Mac installer checks the same signature, so it is published only with a signed release.
+if (signed) {
+  const fill = { UPDATE_URL: config.updateUrl.replace(/\/+$/, ''), PUBLIC_KEY: fs.readFileSync(path.join(ROOT, 'store', 'update-key.pub'), 'utf8').trim() };
+  if (!/^https:\/\/[\w./-]+$/.test(fill.UPDATE_URL) || !/^[A-Za-z0-9+/=]+$/.test(fill.PUBLIC_KEY)) throw new Error('The update address or key can not go in install.sh.');
+  const sh = fs.readFileSync(path.join(ROOT, 'bridge', 'install.sh'), 'utf8').replace(/\r\n/g, '\n').replace(/\{\{(\w+)\}\}/g, (m, k) => {
+    if (!(k in fill)) throw new Error(`Unknown placeholder ${m} in install.sh`);
+    return fill[k];
+  });
+  put('install.sh', sh);
+}
 // Their names stay the same, so caches must check for a newer one: an old copy would not match the SHA-256 on the page,
 // and an old release.json would hide the update.
 put('.htaccess', `<IfModule mod_headers.c>
@@ -57,6 +67,14 @@ put('.htaccess', `<IfModule mod_headers.c>
   <FilesMatch "^release\\.json(\\.sig)?$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  <Files "install.sh">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+<IfModule mod_mime.c>
+  <Files "install.sh">
+    ForceType "text/plain; charset=utf-8"
+  </Files>
 </IfModule>
 `);
 
@@ -89,7 +107,7 @@ const id = /^[a-p]{32}$/.test(config.storeId || '') ? config.storeId : '';
 const live = !!id && config.storeLive === true;
 const store = `https://chromewebstore.google.com/detail/${id}`;
 const values = {
-  HEAD: head('SharedTabs: AI agents, only in the tabs you share', 'A Chrome extension that lets an AI agent on your computer work only in the tabs you share, on sites you allow. Works with local MCP agents. Windows, free.', BASE, true),
+  HEAD: head('SharedTabs: AI agents, only in the tabs you share', 'A Chrome extension that lets an AI agent on your computer work only in the tabs you share, on sites you allow. Works with local MCP agents. Windows and Mac, free.', BASE, true),
   FOOTER: footer,
   STORE_BUTTON: live ? `<a class="btn main" href="${store}">Add to Chrome</a>` : '<span class="soon">Coming to the Chrome Web Store</span>',
   STORE_STEP: live ? `From the <a href="${store}">Chrome Web Store</a>.` : 'Coming to the Chrome Web Store.',

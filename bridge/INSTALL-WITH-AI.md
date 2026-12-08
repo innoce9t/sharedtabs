@@ -12,13 +12,14 @@ All commands run in **this folder**. Each prints one JSON object. No administrat
    - agreeing on the SharedTabs setup page
    - choosing allowed sites, sharing tabs, turning on uploads, or any other SharedTabs setting
 3. **Connect only the agents the user names.** Usually that is just you.
-4. **Don't get around protections.** Don't turn off antivirus, SmartScreen or any warning, don't add exclusions, and don't run as administrator. If something is blocked, stop and tell the user.
+4. **Don't get around protections.** Don't turn off antivirus, SmartScreen, Gatekeeper or any warning, don't add exclusions, and don't run as administrator. If something is blocked, stop and tell the user.
 5. Don't edit the files in this folder, the registry, or the extension's settings yourself. The commands below do what is needed.
 
 ## 1. Check the download
 
-- The folder should be permanent and belong to the user, such as `C:\Users\<name>\SharedTabs`, not Downloads, Temp or inside a zip.
-- If the user gave you a SHA-256 from the download page, compare it with the zip **before** unzipping: `Get-FileHash <zip>`. If it differs, stop.
+- The folder should be permanent and belong to the user, such as `C:\Users\<name>\SharedTabs` (on a Mac, `~/SharedTabs`), not Downloads, Temp or inside a zip.
+- If the user gave you a SHA-256 from the download page, compare it with the zip **before** unzipping: `Get-FileHash <zip>` (on a Mac, `shasum -a 256 <zip>`). If it differs, stop.
+- On a Mac, the user can instead run the one-line installer from https://ahsan.live/sharedtabs/, which checks the signature and runs setup. If you run it for them, ask first; it prints the same JSON as step 2 when it has no terminal to ask in.
 - Run `node --version`. It must be 20 or newer. If Node.js is missing, ask the user to install it from https://nodejs.org, or ask before you install it.
 
 ## 2. Set up
@@ -27,7 +28,7 @@ All commands run in **this folder**. Each prints one JSON object. No administrat
 node scripts/install.mjs --json
 ```
 
-It registers the bridge with Chrome for this Windows user, under `HKCU\Software\Google\Chrome\NativeMessagingHosts`, and writes a few files in `%USERPROFILE%\.hermes-chrome`. It connects no agents.
+It registers the bridge with Chrome for this Windows user, under `HKCU\Software\Google\Chrome\NativeMessagingHosts`, and writes a few files in `%USERPROFILE%\.hermes-chrome`. On a Mac it writes `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.hermes.chrome_bridge.json` and a few files in `~/.hermes-chrome`. It connects no agents.
 
 If `"ok": false`:
 
@@ -35,7 +36,7 @@ If `"ok": false`:
 |---|---|
 | `hidden_from_chrome` | You are running inside an app whose settings Chrome can't see. **Nothing was changed.** Ask the user to open this folder in File Explorer and double-click **Set up SharedTabs**. Don't try another way round |
 | `old_node` | Ask the user to update Node.js |
-| `not_windows` | Stop. SharedTabs supports Windows only |
+| `unsupported_os` | Stop. SharedTabs supports Windows and macOS only |
 | `setup_failed` | Show the user `error` and stop |
 
 ## 3. Connect the agent

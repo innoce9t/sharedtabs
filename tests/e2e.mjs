@@ -14,8 +14,11 @@ import { Mcp } from './helpers.mjs';
 
 const CHROME = process.env.CHROME_FOR_TESTING;
 if (!CHROME) throw new Error('Set CHROME_FOR_TESTING');
-const KEYS = [`HKCU\\Software\\Google\\Chrome for Testing\\NativeMessagingHosts\\${HOST_NAME}`, `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${HOST_NAME}`];
+const WIN = process.platform === 'win32';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-chrome-e2e-'));
+// On macOS, Chrome looks for the bridge in the profile's own NativeMessagingHosts folder, so nothing outside tmp is touched.
+const KEYS = WIN ? [`HKCU\\Software\\Google\\Chrome for Testing\\NativeMessagingHosts\\${HOST_NAME}`, `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${HOST_NAME}`]
+  : [path.join(tmp, 'profile', 'NativeMessagingHosts', `${HOST_NAME}.json`)];
 const state = path.join(tmp, 'state');
 const uploadDir = path.join(tmp, 'uploads');
 const downloads = path.join(tmp, 'downloads');
@@ -160,6 +163,15 @@ try {
   await step('connects with no token', () => until(async () => !(await mcp.tool('status')).error, 'bridge', 30000));
   await step('pipe allows only this user', () => {
     const e = JSON.parse(fs.readFileSync(path.join(state, 'endpoints', fs.readdirSync(path.join(state, 'endpoints'))[0])));
+    if (!WIN) {
+      const mode = (p) => fs.lstatSync(p).mode & 0o777;
+      assert.match(e.pipe, /^\/tmp\/sharedtabs-\w{6}\/bridge\.sock$/);
+      assert.equal(mode(path.dirname(e.pipe)), 0o700);
+      assert.equal(mode(e.pipe), 0o600);
+      assert.equal(fs.lstatSync(path.dirname(e.pipe)).uid, process.getuid());
+      for (const d of [state, path.join(state, 'endpoints')]) assert.equal(mode(d), 0o700, d);
+      return;
+    }
     const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', `
       $p=New-Object IO.Pipes.NamedPipeClientStream('.','${e.pipe.split('\\').pop()}',[IO.Pipes.PipeDirection]::InOut);$p.Connect(3000)
       $p.GetAccessControl().GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])|%{"$($_.AccessControlType) $($_.IdentityReference.Value)"}

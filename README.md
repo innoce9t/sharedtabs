@@ -4,12 +4,12 @@
 
 Built by [Ahsan Nawazish](https://ahsan.live/) · [Website and download](https://ahsan.live/sharedtabs/) · [Privacy](https://ahsan.live/sharedtabs/privacy/) · [Buy me a coffee](https://ahsan.live/sharedtabs/#coffee)
 
-Works with agents that can run a local [MCP](https://modelcontextprotocol.io) server. Tested with [Hermes Agent](https://github.com/NousResearch/hermes-agent). Windows only for now. No npm dependencies, no open ports, no token to paste.
+Works with agents that can run a local [MCP](https://modelcontextprotocol.io) server. Tested with [Hermes Agent](https://github.com/NousResearch/hermes-agent). Windows and macOS. No npm dependencies, no open ports, no token to paste.
 
 This is an independent project, not made or endorsed by Google, Nous Research or the makers of any agent. Some internal names still say "hermes-chrome", so existing installs keep working.
 
 ```
-agent  --MCP (stdio)-->  mcp/server.mjs  --named pipe-->  host/host.mjs  --native messaging-->  extension  --chrome.debugger-->  tabs
+agent  --MCP (stdio)-->  mcp/server.mjs  --named pipe (Unix socket on macOS)-->  host/host.mjs  --native messaging-->  extension  --chrome.debugger-->  tabs
 ```
 
 ## Install
@@ -25,6 +25,8 @@ Most people should follow the steps at [ahsan.live/sharedtabs](https://ahsan.liv
 2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
 3. Agree on the page that opens, then choose allowed sites in Settings.
 4. Restart your agent. For an agent that setup didn't connect, add the server it printed.
+
+On a Mac, run `npm run setup` in Terminal; any terminal works. People installing the download on a Mac use the one-line installer on the website (`bridge/install.sh`, filled in by `npm run build:site`).
 
 If you move this folder or update Node to a new location, run step 1 again.
 
@@ -66,6 +68,7 @@ If you move this folder or update Node to a new location, run step 1 again.
 |---|---|
 | Other extensions using the bridge | Chrome only starts the host for this extension's fixed ID |
 | Other Windows users or the network | The pipe has a random name and an access list with only your account; network logons are denied. If that can't be set, the host refuses to run |
+| Other Mac users | The socket is in a new folder under `/tmp` that only your account can open, and the bridge's own folder is private too. If that can't be set, the host refuses to run |
 | Agents seeing your other tabs | Only tabs in the SharedTabs group are visible. Incognito is off |
 | Agents reaching sensitive sites | The Site permission setting, plus a blocked list that always wins |
 | Files leaving your PC | Off by default, folder limits, protected files. The bridge resolves links and junctions before deciding |
@@ -76,7 +79,7 @@ If you move this folder or update Node to a new location, run step 1 again.
 
 Not covered:
 
-- Programs running under your own Windows account can connect to the pipe.
+- Programs running under your own account can connect to the pipe or socket.
 - **Anyone who can message your agent over Telegram, WhatsApp or another channel can ask it to use the tabs you share, or to open tabs on any site your Site permission covers. With Allow all, that is every site except the blocked list, signed in as you, with no prompt.** In Hermes, to keep these tools off a channel, list only the MCP servers you want there in `platform_toolsets` (or `no_mcp` for none).
 - Screenshots show whatever is visible on the page, including embedded frames that aren't allowed.
 - Folder limits stop mistakes and simple tricks, not a determined agent: if an agent has terminal or file tools, it could copy a file into an upload folder or use another way to send it.

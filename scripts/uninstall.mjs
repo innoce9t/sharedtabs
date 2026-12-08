@@ -3,13 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { HOST_NAME, STATE_DIR } from '../host/shared.mjs';
-import { CHROME_KEY, registered, unregister } from './register.mjs';
+import { CHROME_KEY, LAUNCHER, registeredToUs, unregister } from './register.mjs';
 
-const ours = path.join(STATE_DIR, `${HOST_NAME}.json`);
-const now = registered(CHROME_KEY);
-const mine = !!now && path.resolve(now).toLowerCase() === path.resolve(ours).toLowerCase(); // leave anyone else's alone
+const mine = registeredToUs(CHROME_KEY); // leave anyone else's alone
 if (mine) unregister(CHROME_KEY);
-for (const f of ['hermes-chrome-host.bat', `${HOST_NAME}.json`, 'host.log']) fs.rmSync(path.join(STATE_DIR, f), { force: true });
+for (const f of [LAUNCHER, `${HOST_NAME}.json`, 'host.log']) fs.rmSync(path.join(STATE_DIR, f), { force: true });
 fs.rmSync(path.join(STATE_DIR, 'endpoints'), { recursive: true, force: true });
 try { fs.rmdirSync(STATE_DIR); } catch { /* not empty or already gone */ }
 const userMustDo = ['Remove the SharedTabs extension in chrome://extensions, if you no longer want it.', 'Remove the "shared-tabs" server from your AI agent. For Hermes: hermes mcp remove shared-tabs', 'Delete this folder.'];

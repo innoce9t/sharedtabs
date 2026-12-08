@@ -10,7 +10,7 @@ import { CHROME_KEY, ROOT, registered } from './register.mjs';
 const checks = [];
 const add = (name, ok, detail, fix) => checks.push({ name, ok, detail, ...(ok ? {} : { fix }) });
 
-add('Windows', process.platform === 'win32', process.platform, 'SharedTabs supports Windows only.');
+add('Windows or macOS', ['win32', 'darwin'].includes(process.platform), process.platform, 'SharedTabs supports Windows and macOS only.');
 add('Node.js 20 or newer', Number(process.versions.node.split('.')[0]) >= 20, process.versions.node, 'Install a newer Node.js from https://nodejs.org.');
 const manifest = registered(CHROME_KEY);
 let points = '';

@@ -1,0 +1,47 @@
+name: macOS
+
+# Runs the tests on a real Mac: unit tests, a full install in a throwaway home folder,
+# the signed installer against the live site, and the end-to-end test in Chrome for Testing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Install in a throwaway home folder
+        run: node tests/mac-install.mjs
+
+      - name: Installer downloads and checks the live release
+        run: |
+          key=$(cat store/update-key.pub)
+          url=$(node -p "require('./store/config.json').updateUrl")
+          sed -e "s|{{UPDATE_URL}}|$url|" -e "s|{{PUBLIC_KEY}}|$key|" bridge/install.sh > "$RUNNER_TEMP/install.sh"
+          export SHAREDTABS_DIR="$RUNNER_TEMP/SharedTabs"
+          # The live release may be older than this branch and refuse to set up on a Mac; the download and signature are what is checked here.
+          /bin/bash "$RUNNER_TEMP/install.sh" > "$RUNNER_TEMP/out.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/out.txt"
+          grep -q "The signature is valid." "$RUNNER_TEMP/out.txt"
+          test -f "$SHAREDTABS_DIR/scripts/install.mjs"
+
+      - name: Install Chrome for Testing
+        run: |
+          npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/cft" | tee "$RUNNER_TEMP/cft.txt"
+          echo "CHROME_FOR_TESTING=$(tail -1 "$RUNNER_TEMP/cft.txt" | cut -d' ' -f2-)" >> "$GITHUB_ENV"
+
+      - name: End-to-end test
+        run: node tests/e2e.mjs

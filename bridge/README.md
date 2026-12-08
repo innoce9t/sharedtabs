@@ -6,7 +6,7 @@ It has two parts. The **extension** lives in Chrome and is in charge of what age
 
 ## What you need
 
-- Windows 10 or 11, and Google Chrome
+- Windows 10 or 11, or macOS, and Google Chrome
 - [Node.js](https://nodejs.org) 20 or newer (choose the LTS version)
 - An AI agent that supports MCP and runs on this computer, such as Hermes, Claude Desktop, Claude Code, Cursor or Codex
 
@@ -24,6 +24,16 @@ You don't need administrator rights.
 7. Open a page, click the SharedTabs icon and choose **Share this tab**. Then ask your agent: *"List my shared tabs and summarise the page."*
 
 Something not right? Double-click **Check SharedTabs**. It says what's left to do and changes nothing.
+
+### On a Mac
+
+Instead of steps 1 and 2, open Terminal and paste this line:
+
+```sh
+/bin/bash -c "$(curl -fsSL https://ahsan.live/sharedtabs/install.sh)"
+```
+
+It downloads the bridge, checks that it is signed by the makers of SharedTabs, puts it in a `SharedTabs` folder in your home folder, and runs setup. Then do steps 3 to 7. In that folder, **Set up SharedTabs**, **Check SharedTabs**, **Update SharedTabs** and **Remove SharedTabs** open in Terminal when you double-click them.
 
 ## Or ask your AI to install it
 
@@ -59,6 +69,8 @@ Run **Set up SharedTabs** again, or add this to the agent's MCP settings, with y
 }
 ```
 
+On a Mac the paths look like `/usr/local/bin/node` and `/Users/you/SharedTabs/mcp/server.mjs`.
+
 ## Update
 
 Chrome updates the extension by itself. When the bridge should be updated too, the popup says so.
@@ -84,7 +96,7 @@ If it says *"This copy has no update address"*, download the newest zip and unzi
 | What you see | What to do |
 |---|---|
 | "Node.js 20 or newer is needed" | Install Node.js, then run setup again |
-| Popup says the bridge app is not installed | Run **Set up SharedTabs** from File Explorer, then turn the extension off and on in `chrome://extensions` |
+| Popup says the bridge app is not installed | Run **Set up SharedTabs** from File Explorer (Finder on a Mac), then turn the extension off and on in `chrome://extensions` |
 | "Windows hides settings made from here from Chrome" | You're inside another app's terminal. Double-click **Set up SharedTabs** in File Explorer |
 | Agent doesn't show the tools | Restart the agent completely |
 | "Chrome is not connected" | Open Chrome, and check that the SharedTabs popup says Connected |

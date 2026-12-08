@@ -3,40 +3,48 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const win = path.win32;
+const WIN = process.platform === 'win32';
+const P = WIN ? path.win32 : path.posix;
+// Windows and macOS folders ignore case by default; Linux folders don't.
+const FOLD = WIN || process.platform === 'darwin';
 export const MAX_FILE = 20 * 1024 * 1024;
 
 // Never uploaded, whatever the setting or folder.
 const PROTECTED_NAMES = [
-  /^\.env(\..*)?$/, /\.(env|pem|key|pfx|p12|ppk|kdbx?|jks|keystore|ovpn|rdp|wallet)$/, /^id_(rsa|dsa|ecdsa|ed25519)/,
+  /^\.env(\..*)?$/, /\.(env|pem|key|pfx|p12|ppk|kdbx?|jks|keystore|ovpn|rdp|wallet|keychain|keychain-db)$/, /^id_(rsa|dsa|ecdsa|ed25519)/,
   /^(client_?)?(credentials?|secrets?|auth|tokens?)([._-].*)?\.(json|ya?ml|toml|ini|txt|db)$/, /(client_secret|_token|credentials)\.json$/,
   /^\.?(git-credentials|npmrc|pypirc)$/, /^[._]netrc$/, /^(login data|cookies|web data|local state|key4\.db|logins\.json|wallet\.dat)$/, /^ntuser\.dat/,
 ];
 // Not uploaded unless the user listed a folder inside them.
 const PROTECTED_DIRS = new Set([
-  'appdata', '.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.git', '.hermes', '.hermes-chrome', '.claude', '.codex',
-  'windows', 'programdata', 'program files', 'program files (x86)', '$recycle.bin', 'system volume information',
+  '.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.git', '.hermes', '.hermes-chrome', '.claude', '.codex',
+  ...(WIN
+    ? ['appdata', 'windows', 'programdata', 'program files', 'program files (x86)', '$recycle.bin', 'system volume information']
+    // macOS: Library holds app data, keychains and browser profiles, like AppData. The rest are system folders.
+    : ['library', '.config', '.local', '.trash', 'system', 'private', 'etc', 'var', 'usr', 'bin', 'sbin', 'cores', 'dev', 'proc', 'sys', 'root', 'boot']),
 ]);
 
-const lower = (p) => p.toLowerCase();
+const fold = (p) => (FOLD ? p.toLowerCase() : p);
 export function isInside(file, folder) {
-  const rel = win.relative(lower(folder), lower(file));
-  return rel !== '' && !rel.startsWith('..') && !win.isAbsolute(rel);
+  const rel = P.relative(fold(folder), fold(file));
+  return rel !== '' && !rel.startsWith('..') && !P.isAbsolute(rel);
 }
-const hasProtectedDir = (dir) => lower(dir).split('\\').some((s) => PROTECTED_DIRS.has(s));
+const hasProtectedDir = (dir) => dir.toLowerCase().split(P.sep).some((s) => PROTECTED_DIRS.has(s));
+const EXAMPLE = WIN ? 'C:\\Users\\me\\Documents\\cv.pdf' : '/Users/me/Documents/cv.pdf';
 
-/** A plain drive path: no network or device paths, no alternate data streams. */
+/** A plain local path: on Windows a drive path (no network or device paths, no alternate data streams); elsewhere an absolute path outside network mounts. */
 function localPath(p) {
-  if (typeof p !== 'string' || p.length > 1000 || !/^[a-z]:[\\/]/i.test(p) || /[<>:"|?*\x00-\x1f]/.test(p.slice(2))) {
-    throw new Error(`Use a full local path such as C:\\Users\\me\\Documents\\cv.pdf, not ${JSON.stringify(p)}.`);
-  }
-  return win.normalize(p);
+  const ok = typeof p === 'string' && p.length <= 1000 && (WIN
+    ? /^[a-z]:[\\/]/i.test(p) && !/[<>:"|?*\x00-\x1f]/.test(p.slice(2))
+    : /^\/(?!\/)/.test(p) && !/[\x00-\x1f]/.test(p) && !/^\/+(net|network)(\/|$)/i.test(p));
+  if (!ok) throw new Error(`Use a full local path such as ${EXAMPLE}, not ${JSON.stringify(p)}.`);
+  return P.normalize(p);
 }
 
 /** Throws unless the resolved path may be uploaded. policy: { mode: off | folders | any, folders } */
 export function checkAllowed(real, policy) {
-  const name = lower(win.basename(real));
-  if (PROTECTED_NAMES.some((r) => r.test(name))) throw new Error(`${win.basename(real)} looks like a key, password or account file, which can't be uploaded.`);
+  const name = P.basename(real).toLowerCase();
+  if (PROTECTED_NAMES.some((r) => r.test(name))) throw new Error(`${P.basename(real)} looks like a key, password or account file, which can't be uploaded.`);
   const listed = [];
   for (const f of policy.folders || []) {
     try { listed.push(fs.realpathSync.native(localPath(f))); } catch { /* missing or not a local folder */ }
@@ -47,8 +55,8 @@ export function checkAllowed(real, policy) {
   }
   if (policy.mode !== 'folders' && policy.mode !== 'any') throw new Error('File uploads are turned off.');
   // A listed folder vouches for its own location, but not for protected folders below it.
-  const vouched = under.some((f) => !hasProtectedDir(win.relative(f, win.dirname(real))));
-  if (!vouched && hasProtectedDir(win.dirname(real))) throw new Error('That file is in a protected folder (system, app data or account settings), which can\'t be uploaded.');
+  const vouched = under.some((f) => !hasProtectedDir(P.relative(f, P.dirname(real))));
+  if (!vouched && hasProtectedDir(P.dirname(real))) throw new Error('That file is in a protected folder (system, app data or account settings), which can\'t be uploaded.');
 }
 
 /** { name, data: Buffer } */
@@ -66,7 +74,7 @@ export function readUpload(requested, policy) {
     if (opened.ino !== named.ino || opened.dev !== named.dev || localPath(fs.realpathSync.native(real)) !== real) throw new Error('The file changed while it was being opened. Try again.');
     if (!opened.isFile()) throw new Error('That is not a file.');
     if (opened.size > BigInt(MAX_FILE)) throw new Error('That file is larger than 20 MB.');
-    return { name: win.basename(real), data: fs.readFileSync(fd) };
+    return { name: P.basename(real), data: fs.readFileSync(fd) };
   } finally {
     fs.closeSync(fd);
   }

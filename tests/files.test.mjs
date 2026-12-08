@@ -12,6 +12,7 @@ const other = path.join(tmp, 'other');
 for (const d of [ok, other, path.join(ok, 'sub'), path.join(ok, '.ssh'), path.join(tmp, 'ok-evil')]) fs.mkdirSync(d);
 const put = (...p) => { const f = path.join(...p); fs.writeFileSync(f, 'data'); return f; };
 const folders = { mode: 'folders', folders: [ok] };
+const WIN = process.platform === 'win32';
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 test('any file type in a listed folder, including subfolders', () => {
@@ -26,12 +27,15 @@ test('outside the listed folder is refused', () => {
   const g = put(tmp, 'ok-evil', 'cv.pdf');
   for (const p of [f, g, path.join(ok, '..', 'other', 'cv.pdf')]) assert.throws(() => readUpload(p, folders), /not in a folder/, p);
 });
-test('a junction out of the folder is refused', () => {
+test('a link out of the folder is refused', () => {
   fs.symlinkSync(other, path.join(ok, 'link'), 'junction');
   assert.throws(() => readUpload(path.join(ok, 'link', 'cv.pdf'), folders), /not in a folder/);
 });
 test('network, device, stream and relative paths are refused', () => {
-  for (const p of ['\\\\server\\share\\cv.pdf', '//server/share/cv.pdf', '\\\\?\\C:\\x.pdf', '\\\\.\\pipe\\x', 'cv.pdf', '..\\cv.pdf', 'C:cv.pdf', path.join(ok, 'cv.pdf') + ':hidden', 'file:///C:/x', '', null, 5]) {
+  const bad = WIN
+    ? ['\\\\server\\share\\cv.pdf', '//server/share/cv.pdf', '\\\\?\\C:\\x.pdf', '\\\\.\\pipe\\x', 'cv.pdf', '..\\cv.pdf', 'C:cv.pdf', path.join(ok, 'cv.pdf') + ':hidden', 'file:///C:/x']
+    : ['//server/share/cv.pdf', '/net/server/cv.pdf', '/Network/Servers/x/cv.pdf', 'cv.pdf', '../cv.pdf', '~/cv.pdf', 'file:///Users/x', `${ok}/a\nb.pdf`];
+  for (const p of [...bad, '', null, 5]) {
     assert.throws(() => readUpload(p, { mode: 'any', folders: [] }), /full local path/, String(p));
   }
 });
@@ -43,9 +47,17 @@ test('secrets are refused everywhere', () => {
 });
 test('protected folders', () => {
   assert.throws(() => readUpload(put(ok, '.ssh', 'config'), folders), /protected folder/);
-  assert.throws(() => readUpload(put(other, 'a.pdf'), { mode: 'any', folders: [] }), /protected folder/); // the temp folder is in AppData
-  assert.throws(() => checkAllowed('C:\\Windows\\System32\\drivers\\etc\\hosts', { mode: 'any', folders: [] }), /protected folder/);
-  assert.doesNotThrow(() => checkAllowed('D:\\Photos\\a.jpg', { mode: 'any', folders: [] }));
+  if (WIN) {
+    assert.throws(() => readUpload(put(other, 'a.pdf'), { mode: 'any', folders: [] }), /protected folder/); // the temp folder is in AppData
+    assert.throws(() => checkAllowed('C:\\Windows\\System32\\drivers\\etc\\hosts', { mode: 'any', folders: [] }), /protected folder/);
+    assert.doesNotThrow(() => checkAllowed('D:\\Photos\\a.jpg', { mode: 'any', folders: [] }));
+  } else {
+    for (const f of ['/etc/hosts', '/Users/me/Library/Application Support/Google/Chrome/Default/History', '/Users/me/.config/gh/hosts.yml', '/System/Library/x.plist']) {
+      assert.throws(() => checkAllowed(f, { mode: 'any', folders: [] }), /protected folder/, f);
+    }
+    assert.throws(() => checkAllowed('/Users/me/Library/Keychains/login.keychain-db', { mode: 'any', folders: [] }), /can't be uploaded/);
+    assert.doesNotThrow(() => checkAllowed('/Users/me/Pictures/a.jpg', { mode: 'any', folders: [] }));
+  }
 });
 test('off, unknown mode, missing, folder, too large', () => {
   const f = put(ok, 'cv.pdf');
@@ -57,7 +69,13 @@ test('off, unknown mode, missing, folder, too large', () => {
   assert.throws(() => readUpload(big, folders), /larger than 20 MB/);
 });
 test('isInside', () => {
-  assert.equal(isInside('C:\\a\\b.txt', 'C:\\A'), true);
-  assert.equal(isInside('C:\\ab\\b.txt', 'C:\\a'), false);
-  assert.equal(isInside('D:\\a\\b.txt', 'C:\\a'), false);
+  if (WIN) {
+    assert.equal(isInside('C:\\a\\b.txt', 'C:\\A'), true);
+    assert.equal(isInside('C:\\ab\\b.txt', 'C:\\a'), false);
+    assert.equal(isInside('D:\\a\\b.txt', 'C:\\a'), false);
+  } else {
+    assert.equal(isInside('/Users/me/a/b.txt', '/Users/me/a'), true);
+    assert.equal(isInside('/Users/me/ab/b.txt', '/Users/me/a'), false);
+    assert.equal(isInside('/Users/me/a', '/Users/me/a'), false);
+  }
 });

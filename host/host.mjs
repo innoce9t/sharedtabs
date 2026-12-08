@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRIDGE_VERSION, ENDPOINT_DIR, EXTENSION_IDS, MAX_REQUEST, STATE_DIR, lineReader } from './shared.mjs';
 import { readUpload } from './files.mjs';
-import { lockPipeToCurrentUser } from './pipe-acl.mjs';
+import { lockPipeToCurrentUser, newAddress } from './pipe-acl.mjs';
 
-fs.mkdirSync(ENDPOINT_DIR, { recursive: true });
+fs.mkdirSync(ENDPOINT_DIR, { recursive: true, mode: 0o700 });
+if (process.platform !== 'win32') for (const d of [STATE_DIR, ENDPOINT_DIR]) fs.chmodSync(d, 0o700); // only this user can list or plant endpoints
 const logFile = path.join(STATE_DIR, 'host.log');
 function log(...args) {
   try {
@@ -61,11 +62,13 @@ const server = net.createServer((socket) => {
   });
 });
 
-const pipe = `\\\\.\\pipe\\hermes-chrome-${crypto.randomBytes(16).toString('hex')}`;
+let pipe; let cleanup = () => {};
+try { ({ address: pipe, cleanup } = newAddress()); } catch (e) { log('no address', e.message); }
 const endpointFile = path.join(ENDPOINT_DIR, `${process.pid}.json`);
 
 server.on('error', (e) => { log('pipe error', e.message); fatal(`Could not open the local pipe: ${e.message}`); });
-server.listen(pipe, async () => {
+if (!pipe) fatal('Could not make a private folder for the local connection.');
+else server.listen(pipe, async () => {
   try {
     await lockPipeToCurrentUser(pipe);
   } catch (e) {
@@ -161,6 +164,7 @@ function fatal(error) {
 }
 function shutdown() {
   try { fs.rmSync(endpointFile, { force: true }); } catch { /* already gone */ }
+  try { cleanup(); } catch { /* already gone */ }
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);

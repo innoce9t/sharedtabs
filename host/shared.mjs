@@ -5,6 +5,7 @@ import path from 'node:path';
 
 // In the home folder rather than AppData: AppData writes made by packaged (MSIX) apps get
 // redirected to a private copy, so Chrome and Hermes could disagree about what is there.
+// On macOS the folder is made private to the user (see host.mjs).
 export const STATE_DIR = process.env.HERMES_CHROME_STATE || path.join(os.homedir(), '.hermes-chrome');
 export const ENDPOINT_DIR = path.join(STATE_DIR, 'endpoints');
 export const BRIDGE_VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -56,11 +57,35 @@ export function readEndpoints() {
     const file = path.join(ENDPOINT_DIR, f);
     try {
       const e = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (!isAlive(e.pid)) { fs.rmSync(file, { force: true }); continue; }
-      if (typeof e.pipe === 'string' && e.pipe.startsWith('\\\\.\\pipe\\hermes-chrome-')) out.push(e);
+      if (!isAlive(e.pid)) {
+        fs.rmSync(file, { force: true });
+        if (process.platform !== 'win32' && trustedAddress(e.pipe)) fs.rmSync(path.dirname(e.pipe), { recursive: true, force: true });
+        continue;
+      }
+      if (trustedAddress(e.pipe)) out.push(e);
     } catch { /* being written or removed */ }
   }
   return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// On macOS a bridge listens on a socket in a new folder under /tmp that only its user can open.
+// /tmp rather than the state folder: socket paths are limited to about 100 characters.
+export const SOCKET_ROOT = '/tmp';
+const SOCKET = /^\/tmp\/sharedtabs-[A-Za-z0-9]{6}\/bridge\.sock$/;
+
+/** True when dir is a real folder (not a link) that belongs to this user and that nobody else can open. */
+export function privateFolder(dir) {
+  try {
+    const s = fs.lstatSync(dir);
+    return s.isDirectory() && s.uid === process.getuid() && (s.mode & 0o077) === 0;
+  } catch { return false; }
+}
+
+/** True for an address a bridge of this user would use: a named pipe on Windows, a socket in a private folder elsewhere. */
+export function trustedAddress(a) {
+  if (typeof a !== 'string') return false;
+  if (process.platform === 'win32') return a.startsWith('\\\\.\\pipe\\hermes-chrome-');
+  return SOCKET.test(a) && privateFolder(path.dirname(a));
 }
 
 function isAlive(pid) {

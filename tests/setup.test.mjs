@@ -10,7 +10,11 @@ import { bundleFiles } from '../scripts/bundle.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sharedtabs setup test '));
 const REG = `Software\\SharedTabsTest${process.pid}`;
-test.after(() => { spawnSync('reg', ['delete', `HKCU\\${REG}`, '/f'], { stdio: 'ignore' }); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.after(() => {
+  if (process.platform === 'win32') spawnSync('reg', ['delete', `HKCU\\${REG}`, '/f'], { stdio: 'ignore' });
+  else fs.rmSync(path.join(os.tmpdir(), `sharedtabs-test-${REG.replace(/[^\w-]/g, '_')}`), { recursive: true, force: true }); // where a Mac test registers
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
 const server = { command: 'C:\\Program Files\\nodejs\\node.exe', args: ['C:\\x y\\server.mjs'] };
 
 test('agent settings: added, everything else kept, backed up', () => {
@@ -80,9 +84,9 @@ test('the guide an AI follows names real files, commands and codes', () => {
   const guide = fs.readFileSync(path.join(dir, 'INSTALL-WITH-AI.md'), 'utf8');
   for (const m of guide.matchAll(/node (scripts\/[a-z]+\.mjs)/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), m[1]);
   const install = fs.readFileSync(path.join(dir, 'scripts', 'install.mjs'), 'utf8');
-  for (const code of ['hidden_from_chrome', 'old_node', 'not_windows', 'setup_failed']) { assert.ok(guide.includes(`\`${code}\``)); assert.ok(install.includes(`'${code}'`)); }
+  for (const code of ['hidden_from_chrome', 'old_node', 'unsupported_os', 'setup_failed']) { assert.ok(guide.includes(`\`${code}\``)); assert.ok(install.includes(`'${code}'`)); }
   for (const rule of ['Ask first', 'Leave these to the user', "Don't get around protections"]) assert.ok(guide.includes(rule), rule);
   const readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
-  for (const m of readme.matchAll(/\*\*((?:Set up|Check|Update|Remove) SharedTabs)\*\*/g)) assert.ok(fs.existsSync(path.join(dir, `${m[1]}.cmd`)), m[1]);
+  for (const m of readme.matchAll(/\*\*((?:Set up|Check|Update|Remove) SharedTabs)\*\*/g)) assert.ok(['cmd', 'command'].some((x) => fs.existsSync(path.join(dir, `${m[1]}.${x}`))), m[1]); // setup swaps them on a Mac
   assert.ok(!/\{\{/.test(guide + readme));
 });
