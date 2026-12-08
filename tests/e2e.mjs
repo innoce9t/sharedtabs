@@ -87,7 +87,7 @@ const server = http.createServer((q, r) => {
     <button id=go onclick="start()">Start</button><button id=count>Count 0</button><p id=loading>Loading results</p><div id=later></div><p id=o></p><script>
     function redraw(){box.innerHTML='<button>Refresh data</button>';box.firstChild.onclick=()=>{o.textContent='new clicked'}}
     function start(){setTimeout(()=>{later.innerHTML='<button>Download report</button>';later.firstChild.onclick=()=>{o.textContent='downloaded'}},600);
-      setTimeout(()=>{count.textContent='Count 1'},900);setTimeout(()=>{loading.remove()},1200)}</script>`); }
+      setTimeout(()=>{count.textContent='Count 1'},1800);setTimeout(()=>{loading.remove()},2100)}</script>`); }
   if (q.url === '/redirect') { r.writeHead(302, { location: `http://localhost:${other}/` }); return r.end(); }
   r.setHeader('content-type', 'text/html');
   r.end(q.url.startsWith('/next') ? '<title>Next</title><p>Second page</p><script>fetch("/api?token=abc")</script>' : PAGE);
