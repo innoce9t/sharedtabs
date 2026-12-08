@@ -8,7 +8,7 @@ import test from 'node:test';
 import { addToSettings } from '../scripts/agents.mjs';
 import { bundleFiles } from '../scripts/bundle.mjs';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sharedtabs setup test '));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sharedtabs setup test '))); // on a Mac, /var is a link to /private/var
 const REG = `Software\\SharedTabsTest${process.pid}`;
 test.after(() => {
   if (process.platform === 'win32') spawnSync('reg', ['delete', `HKCU\\${REG}`, '/f'], { stdio: 'ignore' });

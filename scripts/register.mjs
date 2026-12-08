@@ -97,8 +97,9 @@ const FINDER = { 'Set up SharedTabs': 'install.mjs', 'Check SharedTabs': 'check.
 export function writeFinderLaunchers(root = ROOT) {
   if (/['\r\n]/.test(process.execPath)) return;
   for (const [name, script] of Object.entries(FINDER)) {
+    // Written beside it and swapped in: the shell may be reading the old one, as when Update SharedTabs runs setup.
     const file = path.join(root, `${name}.command`);
-    fs.writeFileSync(file, `#!/bin/sh
+    fs.writeFileSync(`${file}.new`, `#!/bin/sh
 # Double-click to run. Made by SharedTabs setup.
 cd "$(dirname "$0")" || exit 1
 NODE='${process.execPath}'
@@ -108,7 +109,8 @@ echo
 printf 'Press Return to close this window.'
 read _
 `, { mode: 0o755 });
-    fs.chmodSync(file, 0o755);
+    fs.chmodSync(`${file}.new`, 0o755);
+    fs.renameSync(`${file}.new`, file);
     fs.rmSync(path.join(root, `${name}.cmd`), { force: true });
   }
 }

@@ -165,13 +165,14 @@ test('only our kind of key is accepted', () => {
 
 /** As a double-click runs it: by full path, in a folder with spaces. */
 const runCmd = (dir, name = 'Update') => spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(dir, `${name} SharedTabs.cmd`)}""`], { cwd: os.tmpdir(), encoding: 'utf8', input: '\r\n', windowsVerbatimArguments: true });
-test('the update command survives being replaced while it runs', () => {
+const WIN_ONLY = { skip: process.platform !== 'win32' && 'runs cmd.exe' };
+test('the update command survives being replaced while it runs', WIN_ONLY, () => {
   const dir = path.join(tmp, 'self replace'); put(dir, bundleFiles({ version: '1.0.0' }));
   fs.writeFileSync(path.join(dir, 'scripts', 'update.mjs'), "import fs from 'node:fs'; fs.writeFileSync('Update SharedTabs.cmd', '@echo off\\r\\n'.repeat(80) + 'echo WRONG > wrong.txt\\r\\n'.repeat(40)); console.log('replaced');");
   assert.match(runCmd(dir).stdout, /replaced/);
   assert.equal(fs.existsSync(path.join(dir, 'wrong.txt')), false);
 });
-test('the commands a user double-clicks', () => {
+test('the commands a user double-clicks', WIN_ONLY, () => {
   const dir = path.join(tmp, 'cmd copy'); put(dir, bundleFiles({ version: '1.0.0' }));
   const r = runCmd(dir);
   assert.match(r.stdout + r.stderr, /no update address/);
