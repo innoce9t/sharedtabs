@@ -72,3 +72,20 @@ test('no system-ui font in the service worker: it crashes Chrome 158', () => {
   const code = fs.readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
   assert.doesNotMatch(code, /\.font\s*=\s*['"`][^'"`]*system-ui/);
 });
+
+test('get_changes reports only the lines that came or went', async () => {
+  const { diffLines, describeChanges } = await import('../extension/diff.js');
+  assert.deepEqual(diffLines(['a', 'b', 'b', 'c'], ['a', 'b', 'c', 'd']), { added: ['d'], removed: ['b'] });
+  const before = 'Shop\nhttps://x.test/\n\nPrice 100\nIn stock\nFooter';
+  assert.match(describeChanges(null, before, 1000), /First read/);
+  assert.match(describeChanges(before, 'Other\nhttps://x.test/b\n\nPrice 100', 1000), /First read of this address/);
+  const out = describeChanges(before, 'Shop\nhttps://x.test/\n\nPrice 105\nIn stock\nFooter', 1000, 2.5);
+  assert.match(out, /1 line added and 1 removed since the last read \(2\.5 s ago\)/);
+  assert.match(out, /\+ Price 105\n- Price 100$/);
+  assert.doesNotMatch(out, /In stock|Footer/);
+  assert.match(describeChanges(before, before, 1000), /Nothing changed/);
+  const many = `T\nU\n\n${Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n')}`;
+  const cut = describeChanges('T\nU\n\n', many, 600);
+  assert.ok(cut.length < 700);
+  assert.match(cut, /more changed lines; call get_text/);
+});

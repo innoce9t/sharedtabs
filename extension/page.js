@@ -3,6 +3,8 @@ globalThis.__hermes ??= (() => {
   const prefix = crypto.getRandomValues(new Uint32Array(1))[0].toString(36); // new per document, so stale refs never match
   const byRef = new Map();
   const refs = new WeakMap();
+  const prints = new Map(); // ref -> what the element looked like, to find it again after a redraw
+  let recovered = [];
   let n = 0;
 
   function refFor(el) {
@@ -11,12 +13,45 @@ globalThis.__hermes ??= (() => {
       r = `${prefix}_${++n}`;
       refs.set(el, r);
       byRef.set(r, new WeakRef(el));
+      prints.set(r, printOf(el));
     }
     return r;
   }
+  // Frameworks often replace an element with an identical new one when they redraw. Only attributes
+  // that say what the element is go in, never its position, so a match means the same control.
+  function printOf(el) {
+    const a = (k) => el.getAttribute(k) || '';
+    return [el.tagName, roleOf(el), nameOf(el) || squash((el.textContent || '').slice(0, 400)).slice(0, 200),
+      el.id, a('name'), a('type'), a('data-testid'), el.tagName === 'A' ? a('href') : ''].join('\u0001');
+  }
+  function* everything(root) {
+    for (const el of root.querySelectorAll('*')) {
+      yield el;
+      if (el.shadowRoot) yield* everything(el.shadowRoot);
+    }
+  }
+  /** The one element that matches a lost ref's fingerprint, or null when there is none or more than one. */
+  function refind(ref) {
+    const print = prints.get(ref);
+    if (!print) return null;
+    const tag = print.split('\u0001')[0];
+    let hit = null;
+    for (const el of everything(document)) {
+      if (el.tagName !== tag || printOf(el) !== print || !visible(el)) continue;
+      if (hit) return null; // ambiguous: never guess between two lookalikes
+      hit = el;
+    }
+    return hit;
+  }
   function find(ref) {
-    const el = byRef.get(ref)?.deref();
-    if (!el?.isConnected) throw new Error(`Element ${ref} is no longer on the page. Call read_page again.`);
+    let el = byRef.get(ref)?.deref();
+    if (!el?.isConnected) {
+      el = refind(ref);
+      if (!el) throw new Error(`Element ${ref} is no longer on the page. Call read_page or find again.`);
+      refs.set(el, ref);
+      byRef.set(ref, new WeakRef(el));
+      recovered.push(ref);
+    }
     return el;
   }
 
@@ -410,7 +445,89 @@ globalThis.__hermes ??= (() => {
   let pointer = null;
   for (const t of ['pointermove', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) pointer = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
 
+  // ---- waiting on the page itself, so a change is seen when it happens rather than at the next poll
+  let lastChange = performance.now();
+  new MutationObserver(() => { lastChange = performance.now(); })
+    .observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+
+  /**
+   * Resolves with check()'s first truthy value, or null after ms. Checks on every DOM change (at most
+   * every 40 ms), plus a slow timer for what mutations miss: shadow roots and typed-in values.
+   */
+  function watch(check, ms) {
+    const first = check();
+    if (first || ms <= 0) return Promise.resolve(first || null);
+    return new Promise((resolve) => {
+      let done = false;
+      let due = 0;
+      let last = performance.now();
+      const finish = (v) => { if (done) return; done = true; mo.disconnect(); clearTimeout(due); clearInterval(slow); clearTimeout(end); resolve(v); };
+      const test = () => { due = 0; last = performance.now(); try { const v = check(); if (v) finish(v); } catch (e) { finish({ error: e.message }); } };
+      const mo = new MutationObserver(() => {
+        if (done || due) return;
+        const gap = performance.now() - last;
+        if (gap >= 40) test(); else due = setTimeout(test, 40 - gap);
+      });
+      mo.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+      const slow = setInterval(test, 250);
+      const end = setTimeout(() => finish(null), ms);
+    });
+  }
+
+  /** Visible interactive element whose name contains the words, as a find-style line. */
+  function namedElement(words) {
+    const want = squash(words).toLowerCase();
+    for (const el of everything(document)) {
+      if (SKIP.has(el.tagName)) continue;
+      const role = roleOf(el);
+      if (!isInteractive(el, role) && !/^heading|dialog|alert|status/.test(role)) continue;
+      const field = ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+      const name = squash(nameOf(el) || (field ? '' : el.innerText));
+      if (!name.toLowerCase().includes(want) || !visible(el)) continue;
+      return `${role || 'clickable'} ${JSON.stringify(name.slice(0, 160))} [ref=${refFor(el)}]`;
+    }
+    return null;
+  }
+  const valueOf = (el) => (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) ? (sensitive(el) ? '(hidden)' : el.value) : squash(el.innerText)).slice(0, 2000);
+
+  /** One wait, at most ms long. The extension repeats it until the agent's deadline, checking Stop in between. */
+  async function waitFor({ text, gone, element, ref, stable, quiet = 500, since }, ms) {
+    const bodyText = () => document.body?.innerText || '';
+    if (stable) return (await quietFor(quiet, ms)) ? { stable: true } : null;
+    if (text !== undefined) return watch(() => (bodyText().includes(text) !== !!gone ? { text: true } : null), ms);
+    if (element !== undefined) return watch(() => { const line = namedElement(element); return line ? { line } : null; }, ms);
+    if (ref !== undefined) {
+      if (gone) return watch(() => { const el = byRef.get(ref)?.deref(); return !el?.isConnected || !visible(el) ? { gone: true } : null; }, ms);
+      const start = since ?? valueOf(find(ref));
+      const r = await watch(() => { const v = valueOf(find(ref)); return v !== start ? { value: v } : null; }, ms);
+      if (r?.error) throw new Error(r.error);
+      return r || { unchanged: start };
+    }
+    throw new Error('Nothing to wait for.');
+  }
+
+  /**
+   * True once the DOM has not changed for quiet ms, counting from now too (a page often starts redrawing
+   * a moment after an action), or false after max ms.
+   */
+  function quietFor(quiet, max) {
+    const start = performance.now();
+    return new Promise((resolve) => {
+      const tick = () => {
+        const now = performance.now();
+        const idle = now - Math.max(lastChange, start);
+        if (idle >= quiet) return resolve(true);
+        if (now - start >= max) return resolve(false);
+        setTimeout(tick, Math.min(quiet - idle, max - (now - start)) + 1);
+      };
+      tick();
+    });
+  }
+  const settle = quietFor;
+
   return {
+    takeRecovered: () => { const r = recovered; recovered = []; return r; },
+    waitFor, settle,
     present: (ref) => !!byRef.get(ref)?.deref()?.isConnected,
     arm: (ref) => { pressed = false; astray = false; aimed = ref ? byRef.get(ref) : null; },
     wasPressed: () => ({ pressed, astray }),

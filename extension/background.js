@@ -1,6 +1,7 @@
 import { WANT_BRIDGE } from './config.js';
 import { encodeGif } from './gif.js';
 import { DEFAULT_BLOCKED, checkUrl, older, parseKey, parseKeys, parseModifiers, redactUrl, siteAllowed } from './policy.js';
+import { describeChanges } from './diff.js';
 import { TOOLS, checkArgs } from './tools.js';
 
 const HOST = 'com.hermes.chrome_bridge';
@@ -23,6 +24,8 @@ const queues = new Map(); // tabId -> tail promise
 const running = new Map(); // request id -> ctx
 const tabsState = new Map(); // tabId -> debugger state
 const refDocs = new Map(); // tabId -> Map(ref prefix -> documentId)
+const recoveredRefs = new Map(); // tabId -> Set of refs found again after the page redrew them
+const snapshots = new Map(); // tabId -> { text, at }: what get_changes compares with
 const fileReads = new Map(); // id -> { chunks, resolve, reject }
 const recordings = new Map(); // tabId -> { on, frames: [{ jpeg, label, at }] }
 const activity = []; // newest first: what agents did, without page content or typed text
@@ -245,6 +248,8 @@ chrome.tabs.onRemoved.addListener((id) => {
   tabsState.delete(id);
   queues.delete(id);
   refDocs.delete(id);
+  recoveredRefs.delete(id);
+  snapshots.delete(id);
   recordings.delete(id);
   updateSession((s) => { s.agentTabs = s.agentTabs.filter((t) => t !== id); });
 });
@@ -356,7 +361,8 @@ async function inPage(tabId, fn, args = [], documentId = null) {
     const [r] = await chrome.scripting.executeScript({
       target,
       func: async (name, a) => {
-        try { return { ok: await globalThis.__hermes[name](...a), href: location.href }; } catch (e) { return { error: e.message }; }
+        const h = globalThis.__hermes;
+        try { return { ok: await h[name](...a), href: location.href, recovered: h.takeRecovered?.() }; } catch (e) { return { error: e.message, recovered: h.takeRecovered?.() }; }
       },
       args: [fn, args],
     });
@@ -365,6 +371,10 @@ async function inPage(tabId, fn, args = [], documentId = null) {
   work.catch(() => {});
   const r = await Promise.race([work, timeout]).finally(() => clearTimeout(timer));
   if (!r) throw new Error('The page changed while it was being read. Try again.');
+  if (r.recovered?.length) {
+    if (!recoveredRefs.has(tabId)) recoveredRefs.set(tabId, new Set());
+    for (const ref of r.recovered) recoveredRefs.get(tabId).add(ref);
+  }
   if (r.error) throw new Error(r.error);
   return r;
 }
@@ -875,7 +885,19 @@ const TAB_TOOLS = {
     const r = await readDoc(ctx, tabId, await docForRef(tabId, ref), 'read', [{ filter, ref, maxChars }]);
     return `${r.title}\n${r.url}\n\n${r.outline}`;
   },
-  get_text: (ctx, { tabId, maxChars = 20000 }) => readAll(ctx, tabId, 'text', {}, maxChars, (r) => r.text),
+  async get_text(ctx, { tabId, maxChars = 20000 }) {
+    const out = await readAll(ctx, tabId, 'text', {}, maxChars, (r) => r.text);
+    if (!/… \(truncated\)|more embedded frames not shown/.test(out)) snapshots.set(tabId, { text: out, at: Date.now() });
+    return out;
+  },
+
+  async get_changes(ctx, { tabId, maxChars = 20000 }) {
+    const now = await readAll(ctx, tabId, 'text', {}, 60000, (r) => r.text);
+    const before = snapshots.get(tabId);
+    snapshots.set(tabId, { text: now, at: Date.now() });
+    if (!before) return describeChanges(null, now.length > maxChars ? `${now.slice(0, maxChars)}\n… (truncated)` : now, maxChars);
+    return describeChanges(before.text, now, maxChars, (Date.now() - before.at) / 1000);
+  },
 
   async get_shared_context(ctx, { tabId, format = 'text', maxChars }) {
     const args = { tabId, maxChars };
@@ -939,7 +961,7 @@ const TAB_TOOLS = {
     live(ctx);
     await clickAt(tabId, st, t.x, t.y, button, clicks ?? (double ? 2 : 1), bits);
     const warning = await landed(tabId, st, t.d);
-    await sleep(250);
+    if (!st.dialog) await settleAfter(tabId, t.d, 250);
     ctx.at = t;
     return `Clicked at ${Math.round(t.x)}, ${Math.round(t.y)}.${warning}${dialogNote(st)} ${await whereNow(tabId)}`;
   },
@@ -950,7 +972,7 @@ const TAB_TOOLS = {
     await ready(ctx, tabId, st, t.d, t.x, t.y);
     await sleep(400);
     ctx.at = t;
-    return `Hovering at ${Math.round(t.x)}, ${Math.round(t.y)}.${dialogNote(st)}`;
+    return `Hovering at ${Math.round(t.x)}, ${Math.round(t.y)}.${dialogNote(st)}${recoveredNote(tabId)}`;
   },
 
   async drag(ctx, { tabId, ref, x, y, toRef, toX, toY }) {
@@ -997,7 +1019,7 @@ const TAB_TOOLS = {
   async scroll_to(ctx, { tabId, ref }) {
     await attach(tabId);
     const t = await resolveTarget(tabId, { ref });
-    return `The element is in view at ${Math.round(t.x)}, ${Math.round(t.y)}.`;
+    return `The element is in view at ${Math.round(t.x)}, ${Math.round(t.y)}.${recoveredNote(tabId)}`;
   },
 
   async resize_window(ctx, { tabId, width, height }) {
@@ -1054,7 +1076,7 @@ const TAB_TOOLS = {
       const now = await gateDoc(ctx, tabId, d);
       if (now.origin !== origin) throw new Error('The page changed before Enter was pressed.');
       await pressKey(tabId, st, parseKey('Enter'));
-      await sleep(300);
+      if (!st.dialog) await settleAfter(tabId, d, 300);
     }
     return `Typed ${text.length} characters${submit ? ' and pressed Enter' : ''}.${dialogNote(st)} ${await whereNow(tabId)}`;
   },
@@ -1062,7 +1084,7 @@ const TAB_TOOLS = {
   async set_value(ctx, { tabId, ref, value }) {
     const d = await docForRef(tabId, ref);
     await gateDoc(ctx, tabId, d);
-    return (await inPage(tabId, 'setValue', [ref, value], d.documentId)).ok;
+    return (await inPage(tabId, 'setValue', [ref, value], d.documentId)).ok + recoveredNote(tabId);
   },
 
   async upload_file(ctx, { tabId, ref, x, y, drop, paths }) {
@@ -1094,7 +1116,7 @@ const TAB_TOOLS = {
       if (st.dialog) break;
       if (keys.length > 1) await sleep(40);
     }
-    await sleep(200);
+    if (!st.dialog) await settleAfter(tabId, null, 200);
     return `Pressed ${key}${repeat > 1 ? ` ${repeat} times` : ''}.${dialogNote(st)} ${await whereNow(tabId)}`;
   },
 
@@ -1116,17 +1138,75 @@ const TAB_TOOLS = {
     return `Scrolled ${direction}.`;
   },
 
-  async wait(ctx, { tabId, text, seconds }) {
-    if (text === undefined) { await sleep((seconds ?? 1) * 1000); live(ctx); return 'Done waiting.'; }
-    const end = Date.now() + (seconds ?? 10) * 1000;
-    for (;;) {
-      for (const d of await documents(tabId)) {
-        if (d.parent && !d.allowed) continue;
-        const found = await readDoc(ctx, tabId, d, 'hasText', [text]).catch((e) => { if (!d.parent) throw e; live(ctx); return false; });
-        if (found) return 'The text is on the page.';
+  // The page watches for the change itself (see waitFor in page.js) in slices of about a second, so the
+  // answer comes as soon as it happens while Stop and the site settings are still checked between slices.
+  async wait(ctx, { tabId, text, gone, element, ref, stable, quiet, seconds }) {
+    const goals = [text, element, ref, stable ? true : undefined].filter((v) => v !== undefined).length;
+    if (!goals) { await sleep((seconds ?? 1) * 1000); live(ctx); return 'Done waiting.'; }
+    if (goals > 1) throw new Error('Wait for one thing at a time: text, element, ref or stable.');
+    if (gone && text === undefined && ref === undefined) throw new Error('gone goes with text or ref.');
+    const t0 = Date.now();
+    const end = t0 + (seconds ?? 10) * 1000;
+    const took = () => ` (after ${((Date.now() - t0) / 1000).toFixed(1)} s)`;
+    const slice = (most) => Math.max(0, Math.min(most, end - Date.now()));
+
+    if (ref !== undefined || stable) {
+      let d;
+      try { d = ref !== undefined ? await docForRef(tabId, ref) : (await documents(tabId))[0]; } catch (e) {
+        if (gone && e.message === STALE) return `The element is gone${took()}.`;
+        throw e;
       }
-      if (Date.now() > end) return 'The text did not appear.';
-      await sleep(400);
+      if (!d) throw new Error('The page is not ready. Try again.');
+      let since;
+      for (;;) {
+        let r;
+        try { r = await readDoc(ctx, tabId, d, 'waitFor', [{ ref, gone, stable, quiet, since }, slice(stable ? 1500 : 1000)]); } catch (e) {
+          if (gone && /no longer on the page|changed while it was being read/.test(e.message)) return `The element is gone${took()}.`;
+          throw e;
+        }
+        const note = recoveredNote(tabId);
+        if (r?.stable) return `The page stopped changing${took()}.`;
+        if (r?.gone) return `The element is gone${took()}.${note}`;
+        if (r?.value !== undefined) return `The element changed${took()}. It now shows: ${JSON.stringify(r.value)}${note}`;
+        if (r?.unchanged !== undefined) since = r.unchanged;
+        if (Date.now() >= end) {
+          if (stable) return `The page was still changing after ${seconds ?? 10} s.`;
+          if (gone) return 'The element is still there.';
+          return `The element did not change. It shows: ${JSON.stringify(since ?? '')}${note}`;
+        }
+      }
+    }
+
+    for (;;) {
+      const all = await documents(tabId);
+      if (!all.length) throw new Error('The page is not ready. Try again.');
+      // Embedded frames get a quick look each round; the top document is watched until the slice ends.
+      for (const d of [...all.slice(1), all[0]]) {
+        if (d.parent && !d.allowed) continue;
+        const r = await readDoc(ctx, tabId, d, 'waitFor', [{ text, gone, element }, d.parent ? 0 : slice(1000)])
+          .catch((e) => { if (!d.parent) throw e; live(ctx); return null; });
+        if (!r) continue;
+        if (r.line) {
+          const prefix = r.line.match(/\[ref=([a-z0-9]+)_/)?.[1];
+          if (prefix) {
+            if (!refDocs.has(tabId)) refDocs.set(tabId, new Map());
+            refDocs.get(tabId).set(prefix, d.documentId);
+          }
+          return `Found${took()}: ${r.line}${d.parent ? ` (in embedded ${d.host || 'frame'})` : ''}`;
+        }
+        if (gone) {
+          if (d.parent) continue; // gone means gone from every document, so the top one decides after the frames
+          const still = await Promise.all(all.slice(1).filter((f) => f.allowed).map((f) => inPage(tabId, 'hasText', [text], f.documentId).then((x) => x.ok, () => false)));
+          if (!still.some(Boolean)) return `The text is gone from the page${took()}.`;
+          await sleep(Math.min(250, slice(250))); // only a frame still has it, and frames are not watched
+          continue;
+        }
+        return `The text is on the page${took()}.`;
+      }
+      if (Date.now() >= end) {
+        if (element !== undefined) return `No element named like that appeared within ${seconds ?? 10} s.`;
+        return gone ? 'The text is still on the page.' : 'The text did not appear.';
+      }
     }
   },
 
@@ -1181,9 +1261,29 @@ function withScheme(url) {
   return /^[a-z][a-z0-9+.-]*:/i.test(url) && !/^[^/:]+:\d+(\/|$)/.test(url) ? url : `https://${url}`;
 }
 
+/** Says when an element was found again after the page redrew it, so the agent knows. */
+function recoveredNote(tabId) {
+  const set = recoveredRefs.get(tabId);
+  if (!set?.size) return '';
+  recoveredRefs.delete(tabId);
+  const list = [...set].slice(0, 5).join(', ');
+  return ` (The page had redrawn ${set.size > 1 ? 'elements' : 'element'} ${list}; SharedTabs found the identical ${set.size > 1 ? 'ones' : 'one'} again and used ${set.size > 1 ? 'them' : 'it'}.)`;
+}
+
+/**
+ * After an action, gives the page a moment to react: returns as soon as its DOM has been quiet for
+ * 60 ms, and never waits longer than max (the fixed pause this replaces).
+ */
+async function settleAfter(tabId, d, max) {
+  const t0 = Date.now();
+  const rest = () => sleep(Math.max(0, max - (Date.now() - t0)));
+  await Promise.race([inPage(tabId, 'settle', [60, max], d?.documentId ?? null).then(() => {}, rest), sleep(max + 50)]);
+}
+
 async function whereNow(tabId) {
+  const note = recoveredNote(tabId);
   const s = await tabSummary(tabId).catch(() => null);
-  return s ? (s.url ? `Page: ${s.url}${s.site === 'allowed' ? '' : ' (site not allowed in settings)'}` : `Page: ${s.note}`) : 'The tab closed.';
+  return note + (s ? (s.url ? `Page: ${s.url}${s.site === 'allowed' ? '' : ' (site not allowed in settings)'}` : `Page: ${s.note}`) : 'The tab closed.');
 }
 
 async function dispatch(ctx, method, params) {

@@ -78,6 +78,13 @@ const server = http.createServer((q, r) => {
     <label for=f>CV</label><input id=f type=file style="display:none" onchange="show(this)">
     <input id=m type=file multiple aria-label="Extras" onchange="show(this)"><button onclick="const i=document.createElement('input');i.type='file';i.onchange=()=>show(i);i.click()">Choose file</button>
     <p id=o></p><script>async function show(i){const r=[];for(const f of i.files){const b=new Uint8Array(await f.arrayBuffer());r.push(f.name+'|'+f.type+'|'+b.length+'|'+b[b.length-1])}o.textContent='GOT '+r.join(' ; ')}</script>`); }
+  if (q.url === '/live') { r.setHeader('content-type', 'text/html'); return r.end(`<!doctype html><title>Live</title><body style="margin:20px">
+    <div id=box><button onclick="o.textContent='old clicked'">Refresh data</button></div><button onclick="redraw()">Redraw</button>
+    <div id=pair><button>Delete</button><button>Delete</button></div><button onclick="pair.innerHTML='<button>Delete</button><button>Delete</button>'">Redraw pair</button>
+    <button id=go onclick="start()">Start</button><button id=count>Count 0</button><p id=loading>Loading results</p><div id=later></div><p id=o></p><script>
+    function redraw(){box.innerHTML='<button>Refresh data</button>';box.firstChild.onclick=()=>{o.textContent='new clicked'}}
+    function start(){setTimeout(()=>{later.innerHTML='<button>Download report</button>';later.firstChild.onclick=()=>{o.textContent='downloaded'}},600);
+      setTimeout(()=>{count.textContent='Count 1'},900);setTimeout(()=>{loading.remove()},1200)}</script>`); }
   if (q.url === '/redirect') { r.writeHead(302, { location: `http://localhost:${other}/` }); return r.end(); }
   r.setHeader('content-type', 'text/html');
   r.end(q.url.startsWith('/next') ? '<title>Next</title><p>Second page</p><script>fetch("/api?token=abc")</script>' : PAGE);
@@ -172,7 +179,7 @@ try {
     const own = await (await optionsPage()).eval(`import('./tools.js').then((m) => m.TOOLS.map((t) => t.name).sort().join())`);
     const { result } = await mcp.request('tools/list');
     assert.equal(result.tools.map((t) => t.name).sort().join(), own);
-    assert.equal(result.tools.length, process.env.EXTENSION_DIR ? 31 : 32);
+    assert.equal(result.tools.length, process.env.EXTENSION_DIR ? 32 : 33);
     const s = (await mcp.tool('status')).text;
     const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'))).version;
     assert.match(s, new RegExp(`"bridge": "${v}"`));
@@ -585,6 +592,39 @@ try {
     await go('/trap');
     const c = await mcp.tool('click', { tabId: tab, ref: refOf(await read(), 'Real button') });
     assert.match(c.text, /Something else on the page received the click|covered by/);
+    await go('/job');
+    await until(async () => (await read()).includes('frame words'), 'frame read');
+  });
+  await step('live pages: redrawn elements are found again, and waits end when the page changes', async () => {
+    await go('/live');
+    let t = await read();
+    const old = refOf(t, 'Refresh data');
+    const oldDelete = refOf(t, 'Delete');
+    assert.equal((await mcp.tool('click', { tabId: tab, ref: refOf(t, '"Redraw"') })).error, false);
+    const c = await mcp.tool('click', { tabId: tab, ref: old });
+    assert.equal(c.error, false, c.text);
+    assert.match(c.text, /found the identical one again/);
+    assert.match(await read(), /new clicked/);
+    await mcp.tool('click', { tabId: tab, ref: refOf(t, 'Redraw pair') });
+    assert.match((await mcp.tool('click', { tabId: tab, ref: oldDelete })).text, /no longer on the page/); // two lookalikes: never guess
+    t = await read();
+    assert.match((await mcp.tool('get_changes', { tabId: tab })).text, /First read of this (tab|address)/);
+    await mcp.tool('click', { tabId: tab, ref: refOf(t, '"Start"') });
+    const t0 = Date.now();
+    const found = await mcp.tool('wait', { tabId: tab, element: 'download report' });
+    assert.match(found.text, /Found \(after [\d.]+ s\): button "Download report" \[ref=/);
+    assert.ok(Date.now() - t0 < 1500, `found after ${Date.now() - t0} ms`);
+    await mcp.tool('click', { tabId: tab, ref: found.text.match(/\[ref=(\w+)\]/)[1] });
+    assert.match((await mcp.tool('wait', { tabId: tab, ref: refOf(t, 'Count 0') })).text, /It now shows: "Count 1"/);
+    assert.match((await mcp.tool('wait', { tabId: tab, text: 'Loading results', gone: true })).text, /gone from the page/);
+    assert.match((await mcp.tool('wait', { tabId: tab, stable: true, quiet: 200 })).text, /stopped changing/);
+    const ch = (await mcp.tool('get_changes', { tabId: tab })).text;
+    assert.match(ch, /\+ downloaded/);
+    assert.match(ch, /- Loading results/);
+    assert.doesNotMatch(ch, /Refresh data/);
+    assert.match((await mcp.tool('get_changes', { tabId: tab })).text, /Nothing changed/);
+    assert.match((await mcp.tool('wait', { tabId: tab, text: 'never appears', seconds: 0.5 })).text, /did not appear/);
+    assert.match((await mcp.tool('wait', { tabId: tab, text: 'x', stable: true })).text, /one thing at a time/);
     await go('/job');
     await until(async () => (await read()).includes('frame words'), 'frame read');
   });

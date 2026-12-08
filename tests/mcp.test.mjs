@@ -13,7 +13,7 @@ test('MCP server without Chrome', async () => {
     const init = await mcp.request('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 't', version: '0' } });
     assert.equal(init.result.protocolVersion, '2025-03-26');
     const { tools } = (await mcp.request('tools/list')).result;
-    assert.equal(tools.length, 32);
+    assert.equal(tools.length, 33);
     for (const name of ['tab_activate', 'tab_group', 'tab_ungroup', 'get_shared_context', 'get_activity']) {
       assert.ok(tools.some((tool) => tool.name === name), `Missing tool: ${name}`);
     }

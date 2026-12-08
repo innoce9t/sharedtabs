@@ -1,1 +1,1 @@
-The bridge now updates itself from signed releases on the SharedTabs website, and tells the SharedTabs popup and settings which folder it runs from and when it started.
+Agents can now follow live pages: wait returns the moment text, a button or a value changes, get_changes returns only what changed, and buttons a site redraws keep working. Clicks and key presses finish sooner.

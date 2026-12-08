@@ -53,6 +53,7 @@ If you move this folder or update Node to a new location, run step 1 again.
 - **Embedded forms** work when the embedded site is covered by Site permission too. For example, a company page with a Greenhouse form needs both sites. The agent is told which embedded sites were left out.
 
 - **Side panel** (from the popup): live activity with the name each agent gives itself, sharing, Stop and recording.
+- **Live pages**: `wait` returns the moment a page changes: when text appears or disappears, when a named button or field shows up (with its ref), when an element's text or value changes, or when the page stops changing. `get_changes` returns only the lines added or removed since the last read. When a framework redraws an element, its ref keeps working if exactly one identical element replaced it.
 - **MCP context and activity**: `get_shared_context` reads an allowed shared tab as visible text or an outline with element references. `get_activity` returns recent SharedTabs actions across connected agents with tool names, timestamps, tab IDs when available, duration, and success or failure.
 - **Recording:** ask the agent, or use the side panel. Each action adds a frame (up to 80). GIFs are saved in your Downloads folder and are limited to pages agents may use. They show whatever is on the page.
 - **Indicator:** tabs show a border and pointer while an agent uses them. Turn it off in Settings.
