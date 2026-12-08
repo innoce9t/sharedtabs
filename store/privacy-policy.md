@@ -45,7 +45,7 @@ Everything stays on your device:
 
 ## Security
 
-The extension talks to the bridge app through Chrome's native messaging. The bridge app talks to agents through a local connection that only your Windows account can open. Neither opens a network port. Other programs running under your account could connect, so run only software you trust.
+The extension talks to the bridge app through Chrome's native messaging. The bridge app talks to agents through a local connection that only your user account can open. Neither opens a network port. Other programs running under your account could connect, so run only software you trust.
 
 ## Your choices
 

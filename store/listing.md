@@ -35,7 +35,7 @@ WHERE YOUR DATA GOES
 Page content goes straight from Chrome to the agent on your computer. We have no account, server, analytics or ads, and receive nothing. Your agent may send what it reads to its AI provider, under that agent's own terms.
 
 WHAT YOU NEED
-• Windows 10 or 11
+• Windows 10 or 11, or macOS
 • Node.js 20 or newer
 • The free SharedTabs bridge app (link in the extension). It updates only when you choose
 • An agent that can run a local MCP server
@@ -103,11 +103,11 @@ The developer receives none of it. The dashboard asks what the extension *handle
 Up to 500 characters.
 
 ```
-No login. Windows only.
-1. Install Node.js 20+. Download the bridge at ahsan.live/sharedtabs, unzip, double-click "Set up SharedTabs".
+No login. Windows or macOS.
+1. Install Node.js 20+. Install the bridge with the one-line command at ahsan.live/sharedtabs.
 2. Install extension, choose "I agree, turn it on". Popup should say Connected.
 3. Settings > Allow specific: add example.com and en.wikipedia.org, Save lists.
 4. Open https://example.com, popup > Share this tab.
-5. In PowerShell in the bridge folder: node scripts/demo.mjs
+5. In a terminal in the bridge folder: node scripts/demo.mjs
 debugger: sends real input and screenshots, only in shared tabs on allowed sites.
 ```
