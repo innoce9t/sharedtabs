@@ -40,14 +40,14 @@ Free and open source. For Windows and Mac.
 🔒 YOU STAY IN CONTROL
 • Only shared tabs: agents see the tabs you share and the ones they open, nothing else
 • Only your sites: allow a short list, allow all, or allow none
-• Always visible: a border shows when an agent is using a tab, and the side panel lists what it did
+• Always visible: each agent gets its own coloured pointer with its name, a border shows when a tab is in use, and the side panel lists what each agent did
 • Stop at any time: one click halts everything
 • Sensitive sites: many banks and password managers are blocked from the start, and you can add more
 • Sensitive fields: password, card and one-time code fields are not read or typed in (best effort, based on how a page marks its fields)
 • Uploads are off until you choose which folders agents may use
 
 🤝 WORKS WITH THE AGENT YOU ALREADY USE
-Setup can connect Claude Desktop, Claude Code, Cursor, Codex and Hermes. Other agents that run on your computer and support MCP (Model Context Protocol) can be added by hand.
+Setup can connect Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio, Goose and Hermes. Local models such as Ollama work through those agents. Other agents that run on your computer and support MCP (Model Context Protocol) can be added by hand.
 
 🚀 GET STARTED
 1. Add SharedTabs to Chrome
