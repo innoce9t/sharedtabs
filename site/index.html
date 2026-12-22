@@ -79,8 +79,8 @@
               <div class="d-page" data-page="bank"><strong class="d-h">Example Bank</strong><span class="d-sub">Accounts</span><p class="d-line">Current account</p><p class="d-line">Savings</p></div>
               <div class="d-lock"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b></b></div>
             </div>
-            <div class="d-pill">An agent is using this tab</div>
-            <div class="d-cursor"></div>
+            <div class="d-pill"><i></i>Your agent is using this tab</div>
+            <div class="d-cursor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z"/></svg><span>Your agent</span></div>
           </div>
           <div class="d-side">
             <div class="d-row"><strong>You choose</strong><button type="button" class="btn small d-stop">Stop</button></div>
@@ -139,11 +139,11 @@
     <section id="control"><div class="wrap">
       <div class="head"><h2>You stay in control</h2><p class="lead">Nothing is shared or allowed until you choose it.</p></div>
       <div class="grid">
-        <div class="card pic c6"><div><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Choose the sites</h3><p>All of them, only the ones you list, everything until Chrome closes, or none.</p></div><img src="{{img/modes.webp}}" width="1080" height="1446" loading="lazy" alt="Site permission options in SharedTabs settings, with Allow specific selected"></div>
+        <div class="card pic c6"><div><h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Choose the sites</h3><p>All of them, only the ones you list, everything until Chrome closes, or none. Your own computer and home network, like your router, are left out unless you list them.</p></div><img src="{{img/modes.webp}}" width="1080" height="1446" loading="lazy" alt="Site permission options in SharedTabs settings, with Allow specific selected"></div>
         <div class="card pic c6"><div><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Choose the files</h3><p>Uploads start off. Allow only the folders you pick. Keys and password files are always refused.</p></div><img src="{{img/uploads.webp}}" width="1080" height="1330" loading="lazy" alt="File upload options in SharedTabs settings, with Only from these folders selected"></div>
         <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg>Sensitive sites blocked</h3><p>Many banks, password managers and similar sites start out blocked. The list can't cover every one, so add yours.</p></div>
         <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Passwords stay yours</h3><p>Password, card and one-time code fields aren't read, and typing in them is refused. Best effort, based on how a page marks its fields.</p></div>
-        <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.500 6.500a8 8 0 1 0 11 0"/></svg>One Stop button</h3><p>Halts everything at once. A border shows when an agent is using a tab, and the side panel lists what it did.</p></div>
+        <div class="card"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.500 6.500a8 8 0 1 0 11 0"/></svg>See who, stop any time</h3><p>Each agent has its own coloured pointer with its name, so you can tell them apart. One Stop button halts everything, and the side panel lists what each did.</p></div>
       </div>
     </div></section>
 
@@ -203,8 +203,9 @@ Tell me what you are about to do, and ask me before you run setup or change any 
     <section id="faq"><div class="wrap">
       <div class="head"><h2>Good to know</h2></div>
       <details><summary>Where does my data go?</summary><p>From Chrome straight to the agent on your computer. SharedTabs has no account, server, analytics or ads, and its makers receive nothing. Your agent may send what it reads to its AI provider, under that agent's own terms. See the <a href="/sharedtabs/privacy/">privacy policy</a>.</p></details>
-      <details><summary>Which agents work?</summary><p>It's been tested with Hermes Agent. Other agents that can run a local MCP server should work too. Setup can connect Hermes, Claude Desktop, Claude Code, Cursor and Codex when it finds them, and prints the settings for any other.</p></details>
-      <details><summary>Is it safe?</summary><p>It limits what an agent can reach, but agents make mistakes and web pages can try to trick them. Watch them with anything important, use Allow specific rather than Allow all, and leave uploads off until you need them. Anyone who can message your agent can ask it to use the tabs you share. Programs running under your Windows account could connect to the bridge, so run only software you trust.</p></details>
+      <details><summary>Which agents work?</summary><p>Any agent on your computer that can run a local MCP server. Setup finds and connects Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio, Goose and Hermes, and prints the settings for any other. Several can work at once, each with its own pointer.</p></details>
+      <details><summary>Does it work with Ollama or other local models?</summary><p>Yes, through an agent that runs them, such as Hermes, Goose, LM Studio or Codex with a local model. Ollama on its own doesn't run tools. Small models often struggle with multi-step browsing; larger ones do much better.</p></details>
+      <details><summary>Is it safe?</summary><p>It limits what an agent can reach, but agents make mistakes and web pages can try to trick them. Watch them with anything important, use Allow specific rather than Allow all, and leave uploads off until you need them. Anyone who can message your agent can ask it to use the tabs you share. Programs running under your user account could connect to the bridge, so run only software you trust.</p></details>
       <details><summary>Why does Chrome show a debugging banner?</summary><p>Chrome shows it while an agent is clicking, typing or taking screenshots. That permission is how SharedTabs sends real input. Pressing Cancel on the banner stops agents.</p></details>
       <details><summary>How do updates work?</summary><p>Chrome updates the extension. When the bridge needs updating, the popup says so: double-click Update SharedTabs, and it installs the new version only if it carries a valid signature from SharedTabs. Nothing updates behind your back.</p></details>
       <details><summary>Does it work on Mac or Linux?</summary><p>On a Mac, yes: paste <a href="#install">the Mac line at the top of the page</a> into Terminal. Linux isn't supported yet.</p></details>

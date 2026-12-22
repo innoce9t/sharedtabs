@@ -1,6 +1,7 @@
 // SharedTabs. Copyright (C) 2026 Ahsan Nawazish. SPDX-License-Identifier: AGPL-3.0-only. Additional terms: ADDITIONAL-TERMS.md (LICENSE.txt in the download)
 // Draws the store images from store/screenshots.html, or the video from store/video.html.
 //   node scripts/build-images.mjs            the icons, the five store images and the promo image
+//   node scripts/build-images.mjs site       the website's icon and link preview, in site/img
 //   node scripts/build-images.mjs video      dist/sharedtabs-video.mp4 (Chrome does the encoding)
 //   node scripts/build-images.mjs video 3,9  only those seconds, as PNGs in dist/, to check the look
 // Chrome is found in the usual place, or set CHROME.
@@ -130,6 +131,16 @@ try {
       fs.writeFileSync(out, makeMp4({ frames: v.frames.map((f) => ({ key: f.key, data: Buffer.from(f.data, 'base64') })), avcC: Buffer.from(v.avcC, 'base64'), width: 1920, height: 1080, fps: FPS }));
       console.log(`${out}\n${frames} frames, ${length.toFixed(1)} s`);
     }
+  } else if (what === 'site') {
+    const p = await open(1200, 630);
+    await p.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    const svg = fs.readFileSync(path.join(ROOT, 'store', 'icon.svg'), 'utf8').replace('<svg ', '<svg width="256" height="256" style="position:absolute;left:0;top:0" ');
+    await p.go(`data:text/html,${encodeURIComponent(svg)}`);
+    fs.writeFileSync(path.join(ROOT, 'site', 'img', 'icon.png'), await p.shot({ format: 'png', clip: { x: 0, y: 0, width: 256, height: 256, scale: 1 } }));
+    await p.send('Emulation.setDefaultBackgroundColorOverride');
+    await p.go(`${file('screenshots.html')}?n=og`);
+    fs.writeFileSync(path.join(ROOT, 'site', 'img', 'og.jpg'), await p.shot({ format: 'jpeg', quality: 90 }));
+    console.log('site/img/icon.png and site/img/og.jpg');
   } else {
     const p = await open(1280, 800);
     const images = path.join(ROOT, 'store', 'images');

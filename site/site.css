@@ -159,7 +159,11 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .d-lock.red svg { stroke: #ff7b7b; }
 .d-lock b { font-size: 17px; font-weight: 600; max-width: 26ch; line-height: 1.4; }
 .d-pill { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 18px; border-radius: 99px; background: #222228; border: 1px solid rgba(255, 255, 255, .16); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: var(--glow, 0); }
-.d-cursor { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; border: 3px solid var(--accent); background: rgba(var(--accent-rgb), .25); box-shadow: 0 0 22px rgba(var(--accent-rgb), .8); opacity: 0; pointer-events: none; }
+.d-pill i { display: inline-block; width: 8px; height: 8px; margin: 0 7px 1px 0; border-radius: 50%; background: #4f7cff; box-shadow: 0 0 8px #4f7cff; vertical-align: middle; }
+/* The agent's pointer, as SharedTabs draws it: an arrow in the agent's colour with its name. The tip is the point. */
+.d-cursor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; opacity: 0; pointer-events: none; }
+.d-cursor svg { position: absolute; left: -3px; top: -2px; width: 24px; height: 24px; overflow: visible; fill: #4f7cff; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.d-cursor span { position: absolute; left: 16px; top: 20px; padding: 4px 9px; border-radius: 99px; border: 1.5px solid #fff; background: #4f7cff; color: #fff; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 .d-side { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
 .d-side > strong, .d-row strong { font-size: 15px; }
 .d-row { display: flex; justify-content: space-between; align-items: center; }

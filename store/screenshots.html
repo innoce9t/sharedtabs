@@ -86,6 +86,23 @@
   #smarquee .me { left: 876px; top: 190px; width: 380px; height: 440px; border-radius: 110px; background: linear-gradient(135deg, #3f7bff, #a04df5); box-shadow: 0 30px 100px #5b5cff80; }
   #smarquee .me::before, #smarquee .me::after { content: ""; position: absolute; left: 86px; top: 112px; width: 56px; height: 130px; border-radius: 28px; background: #fff; }
   #smarquee .me::after { left: 212px; }
+  /* The 1200x630 link preview for the website */
+  html:has(#sog.on), body:has(#sog.on) { width: 1200px; height: 630px; }
+  #sog { width: 1200px; height: 630px; }
+  #sog .logo { position: absolute; left: 64px; top: 58px; }
+  #sog .big { position: absolute; left: 64px; top: 168px; font-size: 70px; }
+  #sog .sub { position: absolute; left: 64px; top: 392px; width: 520px; font-size: 26px; }
+  #sog .page { position: absolute; left: 650px; top: 70px; width: 500px; height: 600px; padding: 36px 38px; }
+  #sog .page h3 { font-size: 30px; margin-bottom: 14px; }
+  #sog .ex { height: 82px; line-height: 80px; font-size: 23px; }
+  #sog .ex b { left: 200px; }
+  #sog .ex i { left: 300px; top: 17px; width: 130px; height: 48px; line-height: 48px; font-size: 20px; }
+  #sog .ex .no { line-height: 44px; }
+  #sog .pill { left: 50%; transform: translateX(-50%); top: 470px; font-size: 19px; padding: 13px 24px; }
+  #sog .pill s { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 7px 2px 0; vertical-align: middle; text-decoration: none; }
+  .ptr { position: absolute; width: 0; height: 0; }
+  .ptr svg { position: absolute; left: -4px; top: -3px; width: 36px; height: 36px; overflow: visible; filter: drop-shadow(0 3px 6px #0006); }
+  .ptr span { position: absolute; left: 24px; top: 30px; padding: 7px 13px; border-radius: 999px; border: 2px solid #fff; color: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px #0004; }
 </style>
 <body>
 <section class="slide" id="s1">
@@ -177,6 +194,22 @@
   <div class="logo"><img src="icon.svg" alt="">SharedTabs</div>
   <p class="big">AI agents, <em>only in<br>the tabs you share</em></p>
   <p class="sub">Free and open source, for Windows and Mac</p>
+</section>
+<section class="slide" id="sog">
+  <div class="logo"><img src="icon.svg" alt="">SharedTabs</div>
+  <p class="big">AI agents, <em>only in<br>the tabs you share</em></p>
+  <p class="sub">Free and open source, for Windows and Mac. Works with the agent you already use.</p>
+  <div class="page">
+    <h3>Expenses</h3>
+    <div class="ex">City taxi<b>$24.10</b><i style="background:#dfe7ff;color:#2f55d4">Travel</i></div>
+    <div class="ex">Corner café<b>$6.80</b><i style="background:#ffe9d6;color:#b35412">Meals</i></div>
+    <div class="ex">Two nights<b>$212.00</b><i style="background:#eadfff;color:#6b35c9">Hotel</i></div>
+    <div class="ex">Train ticket<b>$48.00</b><i class="no">Category</i></div>
+    <div class="glow"></div><div class="ring"></div>
+    <div class="ptr" style="left:322px;top:214px"><svg viewBox="0 0 24 24"><path d="M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z" fill="#4f7cff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span style="background:#4f7cff">Claude Code</span></div>
+    <div class="ptr" style="left:372px;top:396px"><svg viewBox="0 0 24 24"><path d="M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z" fill="#e0457b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span style="background:#e0457b">Codex</span></div>
+    <div class="pill"><s style="background:#4f7cff"></s>Claude Code and <s style="background:#e0457b;margin-left:6px"></s>Codex are using this tab</div>
+  </div>
 </section>
 <script>document.getElementById('s' + (new URLSearchParams(location.search).get('n') || 1)).classList.add('on');</script>
 </body>
