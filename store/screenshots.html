@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- The five Chrome Web Store images, 1280x800. The panels use the extension's own markup and ui.css.
+     Open with ?n=1 to ?n=5. Build the PNGs with: node scripts/build-images.mjs -->
+<html lang="en">
+<meta charset="utf-8">
+<title>SharedTabs store images</title>
+<link rel="stylesheet" href="../extension/ui.css">
+<style>
+  html, body { width: 1280px; height: 800px; overflow: hidden; background: #f3f4ff; }
+  .slide { display: none; position: absolute; inset: 0; width: 1280px; height: 800px; overflow: hidden; color: #11132b;
+    background: radial-gradient(900px 600px at 100% 0, #dcd3ff, transparent 70%), radial-gradient(900px 700px at 0 100%, #cfdcff, transparent 70%), #f6f7ff; }
+  .slide.on { display: block; }
+  .vivid { color: #fff; background: radial-gradient(900px 700px at 100% 100%, #a855f7, transparent 70%), linear-gradient(135deg, #3564f5, #7c4df0); }
+  .big { margin: 0; font: 700 84px/1.04 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.035em; }
+  .big em { font-style: normal; background: linear-gradient(90deg, #3f6bf0, #8b4df0); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em; }
+  .sub { margin: 24px 0 0; font-size: 29px; line-height: 1.4; color: #474b70; text-wrap: balance; }
+  .vivid .sub { color: #e9e8ff; }
+  .logo { display: inline-flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+  .logo img { width: 60px; height: 60px; filter: drop-shadow(0 10px 16px #4f7cff59); }
+  .abs { position: absolute; }
+
+  /* 1 */
+  #s1 { text-align: center; padding-top: 64px; }
+  #s1 .big { margin-top: 38px; font-size: 96px; }
+  .tabs { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 66px; }
+  .tab { display: flex; align-items: center; gap: 14px; width: 206px; height: 84px; padding: 0 22px; border-radius: 20px; background: #e6e8f7; color: #8b8fb0; font-size: 22px; font-weight: 600; }
+  .tab svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .tab.shared { width: 330px; height: 112px; color: #11132b; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #4f7cff, #8b5cf6) border-box; border: 5px solid transparent; font-size: 29px; box-shadow: 0 24px 70px #5b6cff73; }
+  .tab.shared img { width: 46px; height: 46px; border-radius: 12px; }
+  .facts1 { display: flex; justify-content: center; gap: 54px; margin-top: 74px; font-size: 28px; font-weight: 600; color: #3a3e66; }
+
+  /* 2 */
+  .page { background: #fff; border-radius: 28px; padding: 46px 48px; box-shadow: 0 40px 100px #39408033; }
+  .page h3 { margin: 0 0 24px; font-size: 38px; letter-spacing: -.02em; }
+  .ex { position: relative; height: 106px; line-height: 104px; border-top: 2px solid #eceefa; font-size: 29px; font-weight: 600; }
+  .ex b { position: absolute; left: 270px; font-weight: 500; color: #6a6e93; }
+  .ex i { position: absolute; left: 400px; top: 22px; width: 170px; height: 62px; line-height: 62px; border-radius: 31px; text-align: center; font-size: 26px; font-style: normal; }
+  .ex .no { border: 2px dashed #c3c7e2; line-height: 58px; color: #9a9ec0; }
+  .ring { position: absolute; inset: 0; border-radius: 28px; padding: 7px; background: linear-gradient(135deg, #4f7cff, #8b5cf6); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .glow { position: absolute; inset: 0; border-radius: 28px; box-shadow: inset 0 0 70px #4f7cff66; }
+  .pill { position: absolute; background: #141416; color: #fff; font-size: 24px; font-weight: 600; padding: 16px 30px; border-radius: 999px; box-shadow: 0 14px 50px #4f7cff88; white-space: nowrap; }
+  .dot2 { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: #4f7cff55; border: 4px solid #4f7cff; box-shadow: 0 0 36px #8b5cf6; }
+
+  /* 3 and 4: real panels, enlarged */
+  .ui { position: absolute; color: #fff; text-align: left; }
+  .ui .card { background: #17171b; box-shadow: 0 40px 100px #1a0f5c80; backdrop-filter: none; }
+  #s4 .ui .card { box-shadow: 0 30px 80px #39408055; }
+  .ui .stop { font-size: 17px; }
+
+  /* 5 */
+  #s5 { text-align: center; padding-top: 92px; }
+  .names { display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; width: 1060px; margin: 56px auto 0; }
+  .names span { padding: 24px 40px; border-radius: 22px; background: #fff; color: #11132b; font-size: 34px; font-weight: 700; letter-spacing: -.01em; box-shadow: 0 18px 50px #1a0f5c40; }
+  .names .more { background: #ffffff26; color: #fff; box-shadow: none; }
+
+  /* The 440x280 promo image, shown at about half size in store lists */
+  #spromo { width: 440px; height: 280px; text-align: center; background: radial-gradient(300px 220px at 100% 0, #dcd3ff, transparent 75%), radial-gradient(320px 240px at 0 100%, #c9d8ff, transparent 75%), #f8f8ff; }
+  #spromo .name { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 26px; font: 700 46px/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.035em; }
+  #spromo .name img { width: 62px; height: 62px; }
+  #spromo p { margin: 13px 0 0; font-size: 26px; line-height: 1.22; font-weight: 700; letter-spacing: -.02em; color: #3a3e66; }
+  #spromo p em { font-style: normal; color: #5a4cf0; }
+  #spromo i { position: absolute; top: 218px; width: 130px; height: 90px; border-radius: 22px; background: #dfe3f8; }
+  #spromo i::after { content: ""; position: absolute; left: 24px; top: 20px; width: 62px; height: 12px; border-radius: 6px; background: #bfc6ea; }
+  #spromo .me { left: 135px; top: 193px; width: 170px; height: 120px; border-radius: 34px; background: linear-gradient(135deg, #3f7bff, #a04df5); box-shadow: 0 12px 40px #5b5cff80; }
+  #spromo .me::before, #spromo .me::after { content: ""; position: absolute; left: 50px; top: 26px; width: 19px; height: 43px; border-radius: 10px; background: #fff; }
+  #spromo .me::after { left: 101px; }
+
+  /* The 1280x720 YouTube thumbnail. The bottom right corner stays empty: YouTube puts the length there. */
+  #sthumb { height: 720px; background: radial-gradient(900px 700px at 100% 100%, #a855f7, transparent 70%), linear-gradient(135deg, #2f5cf0, #7446ee); color: #fff; }
+  #sthumb .big { position: absolute; left: 64px; top: 52px; font-size: 138px; line-height: 1; }
+  #sthumb .big span { display: inline-block; margin-top: 16px; padding: 2px 30px 18px; border-radius: 30px; background: #ffd24a; color: #1b1650; }
+  #sthumb .me { position: absolute; left: 770px; top: 96px; width: 480px; height: 480px; filter: drop-shadow(0 30px 50px #1a0f5c90); }
+  #sthumb .strip { position: absolute; left: 64px; top: 572px; display: flex; gap: 20px; }
+  #sthumb .strip div { display: flex; align-items: center; gap: 14px; height: 92px; padding: 0 30px; border-radius: 24px; background: #ffffff2e; font-size: 36px; font-weight: 700; }
+  #sthumb .strip svg { width: 36px; height: 36px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The 1400x560 marquee */
+  html:has(#smarquee.on), body:has(#smarquee.on) { width: 1400px; }
+  #smarquee { width: 1400px; height: 560px; }
+  #smarquee .logo { position: absolute; left: 84px; top: 76px; font-size: 44px; }
+  #smarquee .logo img { width: 76px; height: 76px; }
+  #smarquee .big { position: absolute; left: 84px; top: 184px; font-size: 88px; }
+  #smarquee .sub { position: absolute; left: 84px; top: 414px; font-size: 30px; }
+  #smarquee i { position: absolute; top: 400px; width: 250px; height: 200px; border-radius: 44px; background: #dfe3f8; }
+  #smarquee i::after { content: ""; position: absolute; left: 44px; top: 42px; width: 120px; height: 22px; border-radius: 11px; background: #bfc6ea; }
+  #smarquee .me { left: 876px; top: 190px; width: 380px; height: 440px; border-radius: 110px; background: linear-gradient(135deg, #3f7bff, #a04df5); box-shadow: 0 30px 100px #5b5cff80; }
+  #smarquee .me::before, #smarquee .me::after { content: ""; position: absolute; left: 86px; top: 112px; width: 56px; height: 130px; border-radius: 28px; background: #fff; }
+  #smarquee .me::after { left: 212px; }
+</style>
+<body>
+<section class="slide" id="s1">
+  <div class="logo"><img src="icon.svg" alt="">SharedTabs</div>
+  <h1 class="big" style="width:auto;animation:none;background:none;color:#11132b">AI agents, <em>only in<br>the tabs you share</em></h1>
+  <div class="tabs">
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Email</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Bank</div>
+    <div class="tab shared"><img src="icon.svg" alt="">Shared tab</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Photos</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Chat</div>
+  </div>
+  <div class="facts1"><span>Windows and Mac</span><span>Free</span><span>Open source</span></div>
+</section>
+
+<section class="slide" id="s2">
+  <div class="abs" style="left:72px;top:232px;width:500px">
+    <p class="big">It does the clicking.<br><em>You watch.</em></p>
+    <p class="sub">A border and a pointer show when an agent is using the tab.</p>
+  </div>
+  <div class="page abs" style="left:640px;top:70px;width:690px;height:800px">
+    <h3>Expenses</h3>
+    <div class="ex">City taxi<b>$24.10</b><i style="background:#dfe7ff;color:#2f55d4">Travel</i></div>
+    <div class="ex">Corner café<b>$6.80</b><i style="background:#ffe9d6;color:#b35412">Meals</i></div>
+    <div class="ex">Two nights away<b>$212.00</b><i style="background:#eadfff;color:#6b35c9">Hotel</i></div>
+    <div class="ex">Train ticket<b>$48.00</b><i class="no">Category</i></div>
+    <div class="glow"></div><div class="ring"></div>
+    <div class="dot2" style="left:500px;top:470px"></div>
+    <div class="pill" style="left:148px;top:590px">An agent is using this tab</div>
+  </div>
+</section>
+
+<section class="slide vivid" id="s3">
+  <div class="abs" style="left:72px;top:232px;width:480px">
+    <p class="big">You choose the sites</p>
+    <p class="sub">Allow a short list, allow everything, or allow nothing.</p>
+  </div>
+  <div class="ui" style="left:600px;top:96px;width:372px;zoom:1.62;left:372px;top:44px">
+    <fieldset class="card">
+      <legend><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Site permission</legend>
+      <p class="desc">Which sites agents can use in shared tabs.</p>
+      <div class="choices">
+        <label><input type="radio" name="m"> <span><strong>Allow all</strong><br><span class="small muted">Every site except the blocked ones.</span></span></label>
+        <label><input type="radio" name="m" checked> <span><strong>Allow specific</strong><br><span class="small muted">Only the sites you list.</span></span></label>
+        <label><input type="radio" name="m"> <span><strong>Not allowed</strong><br><span class="small muted">Agents can't use any site.</span></span></label>
+      </div>
+    </fieldset>
+  </div>
+</section>
+
+<section class="slide" id="s4">
+  <div class="ui" style="zoom:1.85;left:38px;top:36px;width:322px;display:grid;gap:12px">
+    <section class="card stack" style="padding:16px;border-radius:20px">
+      <div class="row gap"><button class="grow">Stop sharing this tab</button><button class="stop" style="background:#ff5f5f;border-color:#ff5f5f;color:#fff;font-size:14px;box-shadow:0 0 0 5px #ff5f5f40">Stop</button></div>
+    </section>
+    <section class="card" style="padding:16px;border-radius:20px">
+      <h2 style="font-size:15px;gap:9px;margin-bottom:10px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>What agents did</h2>
+      <ul class="log">
+        <li><span class="what">Click</span> <span class="small muted">jobs.example</span><br><span class="small muted">11:52:21 AM · My agent</span></li>
+        <li><span class="what">Type</span> <span class="small muted">jobs.example</span><br><span class="small muted">11:52:17 AM · My agent</span></li>
+        <li><span class="what">Read page</span> <span class="small muted">jobs.example</span><br><span class="small muted">11:52:09 AM · My agent</span></li>
+      </ul>
+    </section>
+  </div>
+  <div class="abs" style="left:740px;top:232px;width:490px">
+    <p class="big">Stop it<br><em>any time</em></p>
+    <p class="sub">One click halts everything. The side panel lists what agents did.</p>
+  </div>
+</section>
+
+<section class="slide vivid" id="s5">
+  <p class="big">Works with the agent<br>you already use</p>
+  <p class="sub">Any agent on your computer that supports MCP.</p>
+  <div class="names"><span>Claude Desktop</span><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>Hermes</span><span class="more">and others</span></div>
+  <p class="sub" style="font-size:20px;position:absolute;left:0;right:0;bottom:34px">SharedTabs is independent, and not made or endorsed by the makers of these agents.</p>
+</section>
+<section class="slide" id="spromo">
+  <div class="name"><img src="icon.svg" alt="">SharedTabs</div>
+  <p>AI agents, <em>only in<br>the tabs you share</em></p>
+  <i style="left:-10px"></i><i style="right:-10px"></i><i class="me"></i>
+</section>
+<section class="slide" id="sthumb">
+  <p class="big">My AI only<br>sees<br><span>this tab</span></p>
+  <svg class="me" viewBox="0 0 128 128"><defs><linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4e0ff"/></linearGradient></defs><rect x="8" y="8" width="84" height="84" rx="26" fill="#a9bcff"/><rect x="28" y="28" width="92" height="92" rx="28" fill="url(#face)"/><rect x="42" y="60" width="14" height="32" rx="7" fill="#1b1650"/><rect x="74" y="60" width="14" height="32" rx="7" fill="#1b1650"/></svg>
+  <div class="strip"><div><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Email</div><div><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Bank</div><div><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Photos</div></div>
+</section>
+<section class="slide" id="smarquee">
+  <i style="left:790px"></i><i style="left:1190px"></i><i class="me"></i>
+  <div class="logo"><img src="icon.svg" alt="">SharedTabs</div>
+  <p class="big">AI agents, <em>only in<br>the tabs you share</em></p>
+  <p class="sub">Free and open source, for Windows and Mac</p>
+</section>
+<script>document.getElementById('s' + (new URLSearchParams(location.search).get('n') || 1)).classList.add('on');</script>
+</body>
+</html>

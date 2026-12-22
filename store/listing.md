@@ -4,9 +4,17 @@ Copy each block into the matching field of the developer dashboard.
 
 ## Store listing tab
 
-**Name** (from the package): SharedTabs
+**Name** (from the package): SharedTabs: AI Browser Automation for Agents
 
-**Summary** (from the package): Let AI agents on your computer use only the Chrome tabs you share, on sites you allow. Works with any local MCP agent.
+**Summary** (from the package): Let your AI agent click, type and fill in forms in Chrome, only in the tabs you share. Free, for Windows and Mac.
+
+**Images:** `store/images/screenshot-1.png` to `screenshot-5.png`, in that order, and `promo-440x280.png` as the small promo tile and `marquee-1400x560.png` as the marquee (`node scripts/build-images.mjs`)
+
+**Video:** the YouTube address of `dist/sharedtabs-video.mp4` (`node scripts/build-images.mjs video`)
+
+**Official website:** ahsan.live (verify it in Google Search Console first) · **Homepage:** https://ahsan.live/sharedtabs/ · **Support:** https://github.com/innoce9t/sharedtabs/issues
+
+**Publisher name** (Account page): Ahsan Nawazish · **Contact email:** hello@ahsan.live
 
 **Category:** Developer Tools
 
@@ -15,33 +23,55 @@ Copy each block into the matching field of the developer dashboard.
 **Detailed description:**
 
 ```
-SharedTabs lets an AI agent on your own computer work in the Chrome tabs you choose, signed in as you, and nothing else.
+Your AI agent can now use your browser, but only the tabs you share.
 
-It works with agents that support MCP (Model Context Protocol) and run on your computer, such as coding agents and personal assistants.
+Share a tab, tell your agent what you need, and watch it read, click, type and fill in forms for you. It works in the Chrome you already use, on the sites you're already signed in to. Every other tab stays private.
 
-YOU STAY IN CONTROL
-• Agents see only tabs you share, or tabs they open
-• Choose which sites they may use: all, only those you list, until Chrome closes, or none
-• Many banks, password managers and similar sites are blocked by default, and you can add more
-• Password, card and one-time code fields are not read, and typing in them is refused (best effort, based on how a page marks its fields)
-• File uploads are off until you choose folders
-• A border shows when an agent is using a tab, and the side panel lists what agents did
-• Stop halts everything at once
+Free and open source. For Windows and Mac.
 
-WHAT AGENTS CAN DO
-Read pages, take screenshots, find elements, click, type, hover, drag, scroll, fill in forms, upload files you allow, read console messages and network addresses, and record their steps as a GIF.
+✨ THINGS TO ASK YOUR AGENT
+• "Fill in this application with the details I gave you, and stop before you submit."
+• "Read this long page and give me the five points that matter."
+• "Compare the products in my shared tabs and put them in a table."
+• "Test the sign-up form on my website and tell me what breaks."
+• "Check the console on this page and find out why the button does nothing."
+• "Record the steps as a GIF so I can show my team."
 
-WHERE YOUR DATA GOES
-Page content goes straight from Chrome to the agent on your computer. We have no account, server, analytics or ads, and receive nothing. Your agent may send what it reads to its AI provider, under that agent's own terms.
+🔒 YOU STAY IN CONTROL
+• Only shared tabs: agents see the tabs you share and the ones they open, nothing else
+• Only your sites: allow a short list, allow all, or allow none
+• Always visible: a border shows when an agent is using a tab, and the side panel lists what it did
+• Stop at any time: one click halts everything
+• Sensitive sites: many banks and password managers are blocked from the start, and you can add more
+• Sensitive fields: password, card and one-time code fields are not read or typed in (best effort, based on how a page marks its fields)
+• Uploads are off until you choose which folders agents may use
 
-WHAT YOU NEED
+🤝 WORKS WITH THE AGENT YOU ALREADY USE
+Setup can connect Claude Desktop, Claude Code, Cursor, Codex and Hermes. Other agents that run on your computer and support MCP (Model Context Protocol) can be added by hand.
+
+🚀 GET STARTED
+1. Add SharedTabs to Chrome
+2. Install the free bridge app with one line, from ahsan.live/sharedtabs
+3. Choose which sites agents may use
+4. Restart your agent, open a page and click "Share this tab"
+5. Ask: "List my shared tabs and summarise the page."
+
+🛡️ YOUR DATA
+No account, no ads, no analytics. Pages go straight from Chrome to the agent on your own computer, and we receive nothing. Your agent may send what it reads to its AI provider, under that provider's terms.
+
+💻 WHAT YOU NEED
 • Windows 10 or 11, or macOS
-• Node.js 20 or newer
-• The free SharedTabs bridge app (link in the extension). It updates only when you choose
-• An agent that can run a local MCP server
+• Node.js 20 or newer (free, from nodejs.org)
+• An AI agent on your computer that supports MCP
 
-GOOD TO KNOW
-Chrome shows a "started debugging this browser" banner while an agent is clicking, typing or taking screenshots. AI agents can make mistakes, and web pages can try to mislead them, so watch them with anything important. Some websites restrict automated use; check their terms.
+ℹ️ GOOD TO KNOW
+• Chrome shows a "started debugging this browser" banner while an agent clicks, types or takes screenshots. This is normal.
+• AI agents make mistakes, and web pages can try to mislead them. Watch them with anything important.
+• Some websites restrict automated use, so check their terms.
+
+💬 HELP AND FEEDBACK
+Questions or ideas: hello@ahsan.live
+Source code: github.com/innoce9t/sharedtabs
 
 SharedTabs is an independent project. It is not made or endorsed by Google or by the makers of any AI agent.
 ```

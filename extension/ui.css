@@ -69,7 +69,7 @@ fieldset.card > legend { float: left; width: 100%; padding: 0; }
 fieldset.card > legend + * { clear: both; }
 
 .brand { display: flex; align-items: center; gap: 12px; }
-.brand img { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 6px 24px rgba(var(--accent-rgb), .4); }
+.brand img { width: 34px; height: 34px; filter: drop-shadow(0 4px 12px rgba(var(--accent-rgb), .45)); }
 .brand b { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
 .brand i { font-style: normal; color: var(--accent); }
 h1 {
