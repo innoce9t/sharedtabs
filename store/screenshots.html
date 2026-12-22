@@ -39,6 +39,9 @@
   .ring { position: absolute; inset: 0; border-radius: 28px; padding: 7px; background: linear-gradient(135deg, #4f7cff, #8b5cf6); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
   .glow { position: absolute; inset: 0; border-radius: 28px; box-shadow: inset 0 0 70px #4f7cff66; }
   .pill { position: absolute; background: #141416; color: #fff; font-size: 24px; font-weight: 600; padding: 16px 30px; border-radius: 999px; box-shadow: 0 14px 50px #4f7cff88; white-space: nowrap; }
+  #s2 .pill s { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin: 0 9px 2px 0; vertical-align: middle; }
+  #s2 .ptr svg { width: 46px; height: 46px; left: -5px; top: -4px; }
+  #s2 .ptr span { left: auto; right: 4px; top: 32px; font-size: 22px; padding: 9px 16px; border-width: 3px; }
   .dot2 { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: #4f7cff55; border: 4px solid #4f7cff; box-shadow: 0 0 36px #8b5cf6; }
 
   /* 3 and 4: real panels, enlarged */
@@ -49,8 +52,8 @@
 
   /* 5 */
   #s5 { text-align: center; padding-top: 92px; }
-  .names { display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; width: 1060px; margin: 56px auto 0; }
-  .names span { padding: 24px 40px; border-radius: 22px; background: #fff; color: #11132b; font-size: 34px; font-weight: 700; letter-spacing: -.01em; box-shadow: 0 18px 50px #1a0f5c40; }
+  .names { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; width: 1100px; margin: 48px auto 0; }
+  .names span { padding: 18px 30px; border-radius: 22px; background: #fff; color: #11132b; font-size: 34px; font-weight: 700; letter-spacing: -.01em; box-shadow: 0 18px 50px #1a0f5c40; }
   .names .more { background: #ffffff26; color: #fff; box-shadow: none; }
 
   /* The 440x280 promo image, shown at about half size in store lists */
@@ -121,7 +124,7 @@
 <section class="slide" id="s2">
   <div class="abs" style="left:72px;top:232px;width:500px">
     <p class="big">It does the clicking.<br><em>You watch.</em></p>
-    <p class="sub">A border and a pointer show when an agent is using the tab.</p>
+    <p class="sub">Each agent gets its own pointer with its name, so you always see who is doing what.</p>
   </div>
   <div class="page abs" style="left:640px;top:70px;width:690px;height:800px">
     <h3>Expenses</h3>
@@ -130,8 +133,9 @@
     <div class="ex">Two nights away<b>$212.00</b><i style="background:#eadfff;color:#6b35c9">Hotel</i></div>
     <div class="ex">Train ticket<b>$48.00</b><i class="no">Category</i></div>
     <div class="glow"></div><div class="ring"></div>
-    <div class="dot2" style="left:500px;top:470px"></div>
-    <div class="pill" style="left:148px;top:590px">An agent is using this tab</div>
+    <div class="ptr" style="left:530px;top:292px"><svg viewBox="0 0 24 24"><path d="M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z" fill="#4f7cff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span style="background:#4f7cff">Claude Code</span></div>
+    <div class="ptr" style="left:530px;top:504px"><svg viewBox="0 0 24 24"><path d="M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z" fill="#e0457b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span style="background:#e0457b">Codex</span></div>
+    <div class="pill" style="left:50%;transform:translateX(-50%);top:600px"><s style="background:#4f7cff"></s>Claude Code and <s style="background:#e0457b;margin-left:8px"></s>Codex are using this tab</div>
   </div>
 </section>
 
@@ -175,8 +179,8 @@
 
 <section class="slide vivid" id="s5">
   <p class="big">Works with the agent<br>you already use</p>
-  <p class="sub">Any agent on your computer that supports MCP.</p>
-  <div class="names"><span>Claude Desktop</span><span>Claude Code</span><span>Cursor</span><span>Codex</span><span>Hermes</span><span class="more">and others</span></div>
+  <p class="sub">Any agent on your computer that supports MCP. Several can work at once.</p>
+  <div class="names"><span>Claude Code</span><span>Claude Desktop</span><span>Codex</span><span>Gemini CLI</span><span>Cursor</span><span>VS Code</span><span>Windsurf</span><span>LM Studio</span><span>Goose</span><span>Hermes</span><span class="more">and others</span></div>
   <p class="sub" style="font-size:20px;position:absolute;left:0;right:0;bottom:34px">SharedTabs is independent, and not made or endorsed by the makers of these agents.</p>
 </section>
 <section class="slide" id="spromo">
