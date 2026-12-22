@@ -44,10 +44,11 @@ async function render() {
   $('stop').className = s.paused ? 'primary' : 'stop';
   $('stop').onclick = () => run({ type: s.paused ? 'resume' : 'stop' });
   $('note').textContent = t && !t.usable ? t.reason
-    : t && !t.allowed ? `Site permission doesn't cover ${t.host}, so agents can't use this page.`
+    : t && !t.allowed && t.local && s.permission !== 'specific' ? `${t.host} is on this computer or your local network. ${PERM[s.permission]} doesn't cover these; allow it by name.`
+      : t && !t.allowed ? `Site permission doesn't cover ${t.host}, so agents can't use this page.`
       : 'Agents only see tabs in the SharedTabs group.';
   $('perm').textContent = PERM[s.permission];
-  $('allow').hidden = !(t?.usable && !t.allowed && s.permission === 'specific');
+  $('allow').hidden = !(t?.usable && !t.allowed && (s.permission === 'specific' || (t.local && s.permission !== 'none')));
   $('allow').textContent = `Allow ${t?.host}`;
   $('allow').onclick = () => run({ type: 'allowSite', host: t.host });
   $('shared').hidden = !s.tabs.length;

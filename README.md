@@ -39,7 +39,7 @@ If you move this folder or update Node to a new location, run step 1 again.
 
   | Permission | Sites agents can use in shared tabs and tabs they open |
   |---|---|
-  | Allow all | Every site except the blocked list |
+  | Allow all | Every site on the web except the blocked list. Not this computer or the local network (localhost, 192.168.x.x, router names): add those by name |
   | Allow specific | Only sites you list (the popup can add the current one) |
   | Allow until Chrome closes | Every site except the blocked list, then back to Not allowed. Reloading the extension also ends it |
   | Not allowed | None |

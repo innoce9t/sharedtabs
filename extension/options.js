@@ -12,7 +12,10 @@ let dirty = false;
 async function load() {
   const s = await call({ type: 'state' });
   for (const r of document.querySelectorAll('input[name=mode]')) r.checked = r.value === s.permission;
-  $('specific').hidden = s.permission !== 'specific';
+  $('specific').hidden = s.permission === 'none';
+  $('alloweddesc').textContent = s.permission === 'specific'
+    ? 'One per line. example.com includes subdomains. The blocked list still wins.'
+    : 'Only needed for addresses on this computer or your local network, such as localhost or 192.168.1.1, which the setting above leaves out. One per line.';
   $('warn').hidden = !['all', 'session'].includes(s.permission);
   for (const r of document.querySelectorAll('input[name=uploads]')) r.checked = r.value === s.uploads;
   $('uploadFolders').hidden = s.uploads !== 'folders';

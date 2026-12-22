@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { addToSettings } from '../scripts/agents.mjs';
+import { addToGoose, addToSettings } from '../scripts/agents.mjs';
 import { bundleFiles } from '../scripts/bundle.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sharedtabs setup test '))); // on a Mac, /var is a link to /private/var
@@ -30,6 +30,39 @@ test('agent settings: added, everything else kept, backed up', () => {
   assert.deepEqual(Object.keys(j), ['z', 'mcpServers', 'a']);
   assert.deepEqual(j.mcpServers, { other: { command: 'x' }, 'shared-tabs': server });
   assert.ok(fs.existsSync(`${g}.sharedtabs-backup`));
+});
+test('VS Code: its own key and a type, other settings kept', () => {
+  const f = path.join(tmp, 'vscode.json');
+  fs.writeFileSync(f, '{"servers": {"other": {"type": "http", "url": "https://x"}}, "inputs": []}');
+  addToSettings(f, server, { key: 'servers', type: 'stdio' });
+  const j = JSON.parse(fs.readFileSync(f));
+  assert.deepEqual(j.servers['shared-tabs'], { type: 'stdio', ...server });
+  assert.deepEqual(j.servers.other, { type: 'http', url: 'https://x' });
+  assert.deepEqual(j.inputs, []);
+});
+test('Goose: added to its YAML once, other settings kept, odd shapes left alone', () => {
+  const entry = (pad) => `${pad}shared-tabs:\n${pad}  enabled: true`;
+  const g = (name, text) => { const f = path.join(tmp, name); if (text !== null) fs.writeFileSync(f, text); return f; };
+  const none = g('goose-none.yaml', null);
+  addToGoose(none, server);
+  assert.match(fs.readFileSync(none, 'utf8'), /^extensions:\n  shared-tabs:\n {4}enabled: true\n {4}type: stdio/);
+  assert.match(fs.readFileSync(none, 'utf8'), /cmd: "C:\\\\Program Files\\\\nodejs\\\\node\.exe"\n {4}args: \["C:\\\\x y\\\\server\.mjs"\]/);
+  const other = g('goose-other.yaml', 'GOOSE_PROVIDER: ollama\nGOOSE_MODEL: qwen3\n');
+  addToGoose(other, server);
+  assert.match(fs.readFileSync(other, 'utf8'), /^GOOSE_PROVIDER: ollama\nGOOSE_MODEL: qwen3\nextensions:\n  shared-tabs:/);
+  const four = g('goose-four.yaml', 'extensions:\n    developer:\n        enabled: true\nGOOSE_MODEL: x\n');
+  addToGoose(four, server);
+  addToGoose(four, server);
+  const t = fs.readFileSync(four, 'utf8');
+  assert.equal(t.split('shared-tabs:').length, 2);
+  assert.ok(t.startsWith(`extensions:\n${entry('    ')}`));
+  assert.match(t, /    developer:\n        enabled: true\nGOOSE_MODEL: x\n$/);
+  assert.ok(fs.existsSync(`${four}.sharedtabs-backup`));
+  for (const bad of ['extensions: {}\n', 'extensions:\n\tdev: 1\n']) {
+    const h = g('goose-bad.yaml', bad);
+    assert.throws(() => addToGoose(h, server), /left alone/, bad);
+    assert.equal(fs.readFileSync(h, 'utf8'), bad);
+  }
 });
 test('agent settings we do not understand are left exactly as they were', () => {
   for (const bad of ['{ // comment\n }', '[]', '{"mcpServers": []}', '{"a":', '"x"', 'null']) {

@@ -48,7 +48,9 @@ async function render() {
     el('span', { className: 'what', textContent: x.tool.replaceAll('_', ' ') }),
     el('span', { className: 'small muted', textContent: ` ${x.host || ''}` }),
     el('br'),
-    el('span', { className: 'small muted', textContent: `${new Date(x.t).toLocaleTimeString()} · ${x.client || 'unnamed agent'}${x.error ? ` · ${x.error}` : ''}` }))) : [el('li', { className: 'muted', textContent: 'Nothing yet' })]));
+    el('span', { className: 'small muted', textContent: `${new Date(x.t).toLocaleTimeString()} · ` }),
+    el('span', { className: 'agent small', textContent: x.client || 'unnamed agent', style: `--agent:${/^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : '#4f7cff'}` }),
+    el('span', { className: 'small muted', textContent: x.error ? ` · ${x.error}` : '' }))) : [el('li', { className: 'muted', textContent: 'Nothing yet' })]));
 }
 await render();
 setInterval(() => render().catch(() => {}), 1500);

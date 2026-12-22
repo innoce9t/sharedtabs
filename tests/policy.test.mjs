@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import test from 'node:test';
-import { DEFAULT_BLOCKED, checkUrl, hostInList, parseKey, redactUrl, siteAllowed } from '../extension/policy.js';
+import { DEFAULT_BLOCKED, checkUrl, hostInList, isLocalHost, parseKey, redactUrl, siteAllowed } from '../extension/policy.js';
 
 const ok = (u) => checkUrl(u, DEFAULT_BLOCKED).ok;
 
@@ -27,6 +27,23 @@ test('site permission modes', () => {
   assert.equal(siteAllowed('specific', 'a.example.com', list), true);
   assert.equal(siteAllowed('specific', 'notexample.com', list), false);
   assert.equal(siteAllowed('specific', 'example.com', []), false);
+});
+test('Allow all leaves out this computer and the local network unless listed', () => {
+  const host = (u) => new URL(u).hostname;
+  const local = ['http://localhost:3000', 'http://app.localhost', 'http://127.0.0.1', 'http://0x7f.1', 'http://192.168.1.1', 'http://10.0.0.5', 'http://172.20.1.1',
+    'http://169.254.169.254', 'http://100.100.1.1', 'http://0.0.0.0:8080', 'http://[::1]/', 'http://[fd00::1]', 'http://[fe80::1]', 'http://[::ffff:192.168.1.1]',
+    'http://router', 'http://nas.local', 'http://printer.lan', 'http://box.home.arpa', 'http://ROUTER./'];
+  for (const u of local) {
+    assert.equal(isLocalHost(host(u)), true, u);
+    for (const m of ['all', 'session']) assert.equal(siteAllowed(m, checkUrl(u, []).host, []), false, `${m} ${u}`);
+  }
+  for (const u of ['https://example.com', 'http://8.8.8.8', 'http://172.32.0.1', 'http://192.169.0.1', 'http://[2001:db8::1]', 'https://localhost.example.com', 'https://local.example.org']) {
+    assert.equal(isLocalHost(host(u)), false, u);
+    assert.equal(siteAllowed('all', checkUrl(u, []).host, []), true, u);
+  }
+  assert.equal(siteAllowed('all', 'localhost', ['localhost']), true);
+  assert.equal(siteAllowed('session', '192.168.1.1', ['192.168.1.1']), true);
+  assert.equal(siteAllowed('specific', '127.0.0.1', ['127.0.0.1']), true);
 });
 test('network URLs lose values, fragment and credentials', () => {
   assert.equal(redactUrl('https://u:p@x.com/a?token=secret&b=1#frag'), 'https://x.com/a?token=…&b=…');

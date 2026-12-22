@@ -155,7 +155,7 @@ try {
   }
   for (const k of KEYS) register(k, manifest);
   chrome = spawn(CHROME, [`--user-data-dir=${path.join(tmp, 'profile')}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
-    `--load-extension=${EXT}`, '--window-size=1100,800', 'about:blank'], { stdio: 'ignore' });
+    `--load-extension=${EXT}`, '--window-size=1100,800', '--host-resolver-rules=MAP other.example 127.0.0.1', 'about:blank'], { stdio: 'ignore' });
   devPort = await until(() => fs.readFileSync(path.join(tmp, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0], 'Chrome');
   mcp = new Mcp({ HERMES_CHROME_STATE: state });
   await mcp.request('initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'Test Agent', version: '1' } });
@@ -659,9 +659,10 @@ try {
     await opt.eval(`chrome.runtime.sendMessage({ type: 'unshare', tabId: ${id} })`);
     assert.match((await mcp.tool('get_text', { tabId: id })).text, /not shared/);
   });
-  await step('Allow all covers other sites but not blocked ones', async () => {
+  await step('Allow all covers other sites but not blocked ones or local addresses', async () => {
     await ui({ type: 'setPermission', mode: 'all' });
-    const r = await mcp.tool('navigate', { tabId: tab, url: `http://localhost:${other}/` });
+    assert.match((await mcp.tool('navigate', { tabId: tab, url: `http://localhost:${other}/` })).text, /localhost is on this computer or the local network/);
+    const r = await mcp.tool('navigate', { tabId: tab, url: `http://other.example:${other}/` });
     assert.match(r.text, /Other/);
     assert.match((await mcp.tool('get_text', { tabId: tab })).text, /other site secret/);
     assert.match((await mcp.tool('open_tab', { url: 'https://www.chase.com' })).text, /blocked list/);
@@ -672,6 +673,10 @@ try {
     await ui({ type: 'setPermission', mode: 'none' });
     assert.match((await p).text, /settings do not allow/);
     assert.match((await mcp.tool('screenshot', { tabId: tab })).text, /settings do not allow/);
+    // Back, forward and reload are checked like any other address, before the tab moves.
+    assert.match((await mcp.tool('navigate', { tabId: tab, url: 'back' })).text, /settings do not allow 127\.0\.0\.1/);
+    assert.match((await mcp.tool('navigate', { tabId: tab, url: 'reload' })).text, /settings do not allow other\.example/);
+    assert.match((await mcp.tool('navigate', { tabId: tab, url: 'forward' })).text, /no page to go forward to/);
   });
   await step('Allow until Chrome closes is kept in session storage only', async () => {
     await ui({ type: 'setPermission', mode: 'session' });
@@ -723,6 +728,20 @@ try {
     second.close();
     assert.match(a.text, /Some page text/);
     assert.match(b.text, /Some page text/);
+  });
+  await step('each agent has its own colour and name', async () => {
+    const second = new Mcp({ HERMES_CHROME_STATE: state });
+    const hello = (m, clientInfo) => m.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo });
+    await Promise.all([hello(mcp, { name: 'claude-code', title: 'Claude Code' }), hello(second, { name: 'codex' })]);
+    const t = await read();
+    assert.doesNotMatch((await mcp.tool('hover', { tabId: tab, ref: refOf(t, 'Press me') })).text, /error/i);
+    assert.doesNotMatch((await second.tool('hover', { tabId: tab, ref: refOf(t, 'Your name') })).text, /error/i);
+    second.close();
+    const log = await (await optionsPage()).eval(`chrome.runtime.sendMessage({ type: 'activity' }).then((r) => r.ok.log.slice(0, 6).map((x) => [x.client, x.color]))`);
+    const color = Object.fromEntries(log);
+    assert.match(color['Claude Code'] || '', /^#[0-9a-f]{6}$/);
+    assert.match(color.codex || '', /^#[0-9a-f]{6}$/);
+    assert.notEqual(color['Claude Code'], color.codex);
   });
   await step('Stop halts work in progress, and Resume restores it', async () => {
     const opt = await optionsPage();

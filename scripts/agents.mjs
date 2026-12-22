@@ -41,6 +41,14 @@ function claudeDesktop() {
   return process.env.APPDATA && fs.existsSync(d) ? path.join(d, 'claude_desktop_config.json') : null;
 }
 
+// Where an app keeps its own settings: %APPDATA% on Windows, Application Support on a Mac.
+const appData = (...p) => (WIN ? path.join(process.env.APPDATA || '', ...p) : path.join(os.homedir(), 'Library', 'Application Support', ...p));
+const exists = (p) => { try { return fs.existsSync(p); } catch { return false; } };
+function gooseConfig() {
+  const d = WIN ? path.join(process.env.APPDATA || '', 'Block', 'goose', 'config') : path.join(os.homedir(), '.config', 'goose');
+  return exists(d) || onPath('goose') ? path.join(d, 'config.yaml') : null;
+}
+
 /** Agents found on this computer: { id, name, how } */
 export function found() {
   const out = [];
@@ -54,6 +62,16 @@ export function found() {
   if (fs.existsSync(cursor)) out.push({ id: 'cursor', name: 'Cursor', how: 'json', file: path.join(cursor, 'mcp.json') });
   const codex = onPath('codex');
   if (codex) out.push({ id: 'codex', name: 'Codex', how: 'cli', exe: codex, add: ['mcp', 'add'] });
+  const gemini = path.join(os.homedir(), '.gemini');
+  if (exists(gemini) || onPath('gemini')) out.push({ id: 'gemini', name: 'Gemini CLI', how: 'json', file: path.join(gemini, 'settings.json') });
+  const vscode = appData('Code', 'User');
+  if (exists(vscode)) out.push({ id: 'vscode', name: 'VS Code', how: 'json', file: path.join(vscode, 'mcp.json'), key: 'servers', type: 'stdio' });
+  const windsurf = path.join(os.homedir(), '.codeium', 'windsurf');
+  if (exists(windsurf)) out.push({ id: 'windsurf', name: 'Windsurf', how: 'json', file: path.join(windsurf, 'mcp_config.json') });
+  const lmstudio = path.join(os.homedir(), '.lmstudio');
+  if (exists(lmstudio)) out.push({ id: 'lmstudio', name: 'LM Studio', how: 'json', file: path.join(lmstudio, 'mcp.json') });
+  const goose = gooseConfig();
+  if (goose) out.push({ id: 'goose', name: 'Goose', how: 'yaml', file: goose });
   return out;
 }
 
@@ -66,16 +84,50 @@ function readSettings(file) {
   if (typeof json !== 'object' || json === null || Array.isArray(json)) throw new Error('its settings file has comments or errors, so it was left alone. Add the server by hand');
   return { text, json };
 }
-/** Adds our entry, keeps everything else, and leaves a backup beside the file. */
-export function addToSettings(file, server) {
-  const { text, json } = readSettings(file);
-  json.mcpServers ??= {};
-  if (typeof json.mcpServers !== 'object' || Array.isArray(json.mcpServers)) throw new Error('its settings have an unexpected shape, so they were left alone. Add the server by hand');
-  json.mcpServers[SERVER] = { command: server.command, args: server.args };
+/** Writes the whole file at once, after a backup of what was there. */
+function replaceFile(file, before, after) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (text !== null) fs.writeFileSync(`${file}.sharedtabs-backup`, text);
-  fs.writeFileSync(`${file}.sharedtabs-new`, JSON.stringify(json, null, 2) + '\n');
+  if (before !== null) fs.writeFileSync(`${file}.sharedtabs-backup`, before);
+  fs.writeFileSync(`${file}.sharedtabs-new`, after);
   fs.renameSync(`${file}.sharedtabs-new`, file); // never half a settings file
+}
+
+/**
+ * Adds our entry, keeps everything else, and leaves a backup beside the file. Most apps list servers under
+ * "mcpServers"; VS Code uses "servers" and wants a type.
+ */
+export function addToSettings(file, server, { key = 'mcpServers', type } = {}) {
+  const { text, json } = readSettings(file);
+  json[key] ??= {};
+  if (typeof json[key] !== 'object' || json[key] === null || Array.isArray(json[key])) throw new Error('its settings have an unexpected shape, so they were left alone. Add the server by hand');
+  json[key][SERVER] = { ...(type ? { type } : {}), command: server.command, args: server.args };
+  replaceFile(file, text, JSON.stringify(json, null, 2) + '\n');
+}
+
+/**
+ * Goose keeps YAML. Only the simple shapes Goose writes itself are changed: no file, no extensions section,
+ * or an "extensions:" block with entries indented under it. Anything else is left for the user.
+ */
+export function addToGoose(file, server) {
+  const text = exists(file) ? fs.readFileSync(file, 'utf8') : null;
+  const q = JSON.stringify; // a JSON string is a valid YAML string
+  const entry = (pad) => [`${SERVER}:`, '  enabled: true', '  type: stdio', `  name: ${SERVER}`, '  display_name: SharedTabs',
+    `  cmd: ${q(server.command)}`, `  args: [${server.args.map(q).join(', ')}]`, '  envs: {}', '  timeout: 300'].map((l) => pad + l).join('\n');
+  const lines = (text ?? '').replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex((l) => /^extensions:/.test(l));
+  if (at < 0) {
+    const base = (text ?? '').replace(/\s*$/, '');
+    replaceFile(file, text, `${base ? `${base}\n` : ''}extensions:\n${entry('  ')}\n`);
+    return;
+  }
+  if (!/^extensions:\s*(#.*)?$/.test(lines[at])) throw new Error('its settings have an unexpected shape, so they were left alone. Add the extension in goose configure');
+  const block = [];
+  for (let i = at + 1; i < lines.length && (/^\s/.test(lines[i]) || !lines[i].trim()); i++) block.push(lines[i]);
+  if (block.some((l) => l.trim() === `${SERVER}:`)) return; // already there
+  const pad = block.find((l) => l.trim())?.match(/^\s+/)?.[0] ?? '  ';
+  if (/\t/.test(pad)) throw new Error('its settings have an unexpected shape, so they were left alone. Add the extension in goose configure');
+  lines.splice(at + 1, 0, entry(pad));
+  replaceFile(file, text, lines.join('\n').replace(/\n*$/, '\n'));
 }
 
 /** { id, status: connected | manual | failed, message, command? } */
@@ -83,8 +135,12 @@ export function connect(id, server, { interactive = false } = {}) {
   const a = found().find((x) => x.id === id);
   if (!a) return { id, status: 'failed', message: `${id} was not found on this computer.` };
   try {
+    if (a.how === 'yaml') {
+      addToGoose(a.file, server);
+      return { id, status: 'connected', message: `${a.name}: connected. Start a new session.` };
+    }
     if (a.how === 'json') {
-      addToSettings(a.file, server);
+      addToSettings(a.file, server, { key: a.key, type: a.type });
       return { id, status: 'connected', message: `${a.name}: connected. Quit and reopen it.` };
     }
     if (a.how === 'hermes') {

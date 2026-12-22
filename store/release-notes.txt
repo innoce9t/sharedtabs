@@ -1,1 +1,1 @@
-SharedTabs now works on a Mac too: paste one line into Terminal to install the bridge (see ahsan.live/sharedtabs). On Windows nothing changes, apart from clearer wording.
+Each agent now has its own coloured pointer with its name, so you can see who is doing what when several work in one tab. Allow all no longer covers your own computer or home network (localhost, your router); add those by name. Back, forward and reload are checked like any other address, and actions are quicker. Setup can now also connect Gemini CLI, VS Code, Windsurf, LM Studio and Goose.

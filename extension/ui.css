@@ -191,3 +191,5 @@ body.popup #bridgecopy { padding: 6px 12px; }
 input[type=text] { font: inherit; width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle); color: var(--fg); transition: border-color .2s ease; }
 input[type=text]:focus { border-color: var(--accent); outline: none; }
 pre.report { margin: 0; max-height: 320px; overflow: auto; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--subtle); font: 12px/1.6 "SF Mono", "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.agent { color: var(--agent); font-weight: 600; }
+.agent::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--agent); box-shadow: 0 0 8px var(--agent); margin-right: 5px; vertical-align: 1px; }

@@ -1,6 +1,6 @@
 import { WANT_BRIDGE } from './config.js';
 import { encodeGif } from './gif.js';
-import { DEFAULT_BLOCKED, checkUrl, older, parseKey, parseKeys, parseModifiers, redactUrl, siteAllowed } from './policy.js';
+import { DEFAULT_BLOCKED, checkUrl, isLocalHost, older, parseKey, parseKeys, parseModifiers, redactUrl, siteAllowed } from './policy.js';
 import { describeChanges } from './diff.js';
 import { TOOLS, checkArgs } from './tools.js';
 
@@ -29,6 +29,16 @@ const snapshots = new Map(); // tabId -> { text, at }: what get_changes compares
 const fileReads = new Map(); // id -> { chunks, resolve, reject }
 const recordings = new Map(); // tabId -> { on, frames: [{ jpeg, label, at }] }
 const activity = []; // newest first: what agents did, without page content or typed text
+
+// Each agent gets its own colour, in the order they first act, so two agents in one tab are told apart.
+// Agents are known by the name their app gives, so two sessions of the same app share one.
+const PALETTE = ['#4f7cff', '#e0457b', '#0f9f6e', '#e8710a', '#8b5cf6', '#0891b2', '#d93025', '#65a30d'];
+const agentColors = new Map();
+function agentOf(client) {
+  const name = String(client || '').trim().slice(0, 40) || 'An agent';
+  if (!agentColors.has(name)) agentColors.set(name, PALETTE[agentColors.size % PALETTE.length]);
+  return { name, color: agentColors.get(name) };
+}
 
 // Serialises read-modify-write on session storage.
 let sessionLock = Promise.resolve();
@@ -149,7 +159,7 @@ async function readFile(path) {
 }
 
 async function onRequest(p, m) {
-  const ctx = { id: m.id, epoch, cancelled: false, host: '' };
+  const ctx = { id: m.id, epoch, cancelled: false, host: '', client: m.client || '' };
   const started = Date.now();
   running.set(m.id, ctx);
   let res;
@@ -160,7 +170,7 @@ async function onRequest(p, m) {
   }
   running.delete(m.id);
   if (m.method !== 'status' && m.method !== 'tools' && m.method !== 'get_activity') {
-    activity.unshift({ t: started, client: m.client || '', tool: m.method, tabId: m.params?.tabId, host: ctx.host, ok: res.ok, ms: Date.now() - started, error: res.ok ? '' : res.error.slice(0, 160) });
+    activity.unshift({ t: started, client: m.client || '', color: agentOf(m.client).color, tool: m.method, tabId: m.params?.tabId, host: ctx.host, ok: res.ok, ms: Date.now() - started, error: res.ok ? '' : res.error.slice(0, 160) });
     activity.length = Math.min(activity.length, 200);
   }
   try { p.postMessage({ type: 'res', id: m.id, ...res }); } catch { /* host went away */ }
@@ -214,6 +224,9 @@ async function requireSite(url) {
   const c = checkUrl(url, (await getLocal()).blocked);
   if (!c.ok) throw new Error(c.reason);
   if (!(await hostAllowed(c.host))) {
+    if (isLocalHost(c.host) && ['all', 'session'].includes(await permission())) {
+      throw new Error(`${c.host} is on this computer or the local network, which Allow all does not cover. Tell the user; they can add ${c.host} to the allowed sites in the extension settings. Do not look for a way around it.`);
+    }
     throw new Error(`The user's SharedTabs settings do not allow ${c.host}. Tell the user; they can change Site permission in the extension settings. Do not look for a way around it.`);
   }
   return c.origin;
@@ -356,17 +369,22 @@ async function inPage(tabId, fn, args = [], documentId = null) {
   const target = documentId ? { tabId, documentIds: [documentId] } : { tabId };
   let timer;
   const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('The page did not respond. A dialog may be open, or the page is busy.')), CDP_MS); });
+  // page.js stays loaded in each document, so it is sent only when a document doesn't have it yet:
+  // one round trip per call instead of two. The isolated world it lives in is out of the page's reach.
+  const call = async () => (await chrome.scripting.executeScript({
+    target,
+    func: async (name, a) => {
+      const h = globalThis.__hermes;
+      if (!h) return { missing: true };
+      try { return { ok: await h[name](...a), href: location.href, recovered: h.takeRecovered?.() }; } catch (e) { return { error: e.message, recovered: h.takeRecovered?.() }; }
+    },
+    args: [fn, args],
+  }))[0]?.result;
   const work = (async () => {
+    const r = await call();
+    if (!r?.missing) return r;
     await chrome.scripting.executeScript({ target, files: ['page.js'] });
-    const [r] = await chrome.scripting.executeScript({
-      target,
-      func: async (name, a) => {
-        const h = globalThis.__hermes;
-        try { return { ok: await h[name](...a), href: location.href, recovered: h.takeRecovered?.() }; } catch (e) { return { error: e.message, recovered: h.takeRecovered?.() }; }
-      },
-      args: [fn, args],
-    });
-    return r.result;
+    return call();
   })();
   work.catch(() => {});
   const r = await Promise.race([work, timeout]).finally(() => clearTimeout(timer));
@@ -485,8 +503,8 @@ async function resolveTarget(tabId, { ref, x, y }) {
 }
 
 /** Shows the user where the agent is working. Never blocks or fails an action. */
-async function showMark(tabId, x, y) {
-  if ((await getLocal()).indicator) await inPage(tabId, 'indicate', [x, y]).catch(() => {});
+async function showMark(ctx, tabId, x, y) {
+  if ((await getLocal()).indicator) await inPage(tabId, 'indicate', [x, y, agentOf(ctx.client)]).catch(() => {});
 }
 
 /** Captures what is visible, as base64, without the indicator. */
@@ -523,7 +541,7 @@ async function recordFrame(ctx, tabId, label, at) {
     await attach(tabId);
     const { data } = await capture(ctx, tabId, { format: 'jpeg', quality: 70 });
     const { ok: v } = await inPage(tabId, 'viewport');
-    r.frames.push({ jpeg: data, label, at: at && { x: at.x / v.w, y: at.y / v.h } });
+    r.frames.push({ jpeg: data, label, at: at && { x: at.x / v.w, y: at.y / v.h }, color: agentOf(ctx.client).color });
   } catch { live(ctx); /* a page that cannot be captured is left out */ }
 }
 async function renderGif(tabId) {
@@ -542,7 +560,7 @@ async function renderGif(tabId) {
     bmp.close();
     if (f.at) {
       g.lineWidth = 3;
-      g.strokeStyle = '#4f7cff';
+      g.strokeStyle = f.color || '#4f7cff';
       g.beginPath();
       g.arc(f.at.x * w, f.at.y * h, 14, 0, Math.PI * 2);
       g.stroke();
@@ -630,7 +648,7 @@ async function ready(ctx, tabId, st, d, x, y, { ref, modifiers = 0 } = {}) {
   await gateDoc(ctx, tabId, d);
   const pt = await confirmPoint(tabId, d, x, y);
   live(ctx);
-  await showMark(tabId, x, y);
+  await showMark(ctx, tabId, x, y);
   const t0 = Date.now();
   if (!(await aim(tabId, st, d, pt, x, y, modifiers)) && d.parent) {
     throw new Error('The embedded page is not receiving the pointer yet, so nothing was pressed. Try again in a moment.');
@@ -866,10 +884,23 @@ async function throughPicker(ctx, tabId, d, ref, payload) {
 // Tools that act on one tab. Each runs after gate(), one at a time per tab.
 const TAB_TOOLS = {
   async navigate(ctx, { tabId, url }) {
-    if (url === 'back') await chrome.tabs.goBack(tabId);
-    else if (url === 'forward') await chrome.tabs.goForward(tabId);
-    else if (url === 'reload') await chrome.tabs.reload(tabId);
-    else {
+    if (url === 'back' || url === 'forward' || url === 'reload') {
+      // Like any other address, the page these land on must be allowed.
+      let dest = (await chrome.tabs.get(tabId)).url;
+      if (url !== 'reload') {
+        await attach(tabId);
+        const { currentIndex, entries } = await send(tabId, 'Page.getNavigationHistory');
+        const entry = entries[currentIndex + (url === 'back' ? -1 : 1)];
+        if (!entry) throw new Error(`There is no page to go ${url} to.`);
+        dest = entry.url;
+      }
+      await requireSite(dest);
+      await requireOn(ctx);
+      await sharedTab(tabId);
+      if (url === 'back') await chrome.tabs.goBack(tabId);
+      else if (url === 'forward') await chrome.tabs.goForward(tabId);
+      else await chrome.tabs.reload(tabId);
+    } else {
       const target = withScheme(url);
       await requireSite(target);
       await requireOn(ctx);
@@ -1258,7 +1289,10 @@ const TAB_TOOLS = {
 const RECORDED = new Set(['navigate', 'click', 'hover', 'drag', 'type_text', 'set_value', 'press_key', 'scroll', 'scroll_to', 'upload_file', 'handle_dialog']);
 
 function withScheme(url) {
-  return /^[a-z][a-z0-9+.-]*:/i.test(url) && !/^[^/:]+:\d+(\/|$)/.test(url) ? url : `https://${url}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^[^/:]+:\d+(\/|$)/.test(url)) return url;
+  // Local dev servers rarely have https.
+  const host = url.match(/^(\[[^\]]*\]|[^/:?#]+)/)?.[1] || '';
+  return `${isLocalHost(host) ? 'http' : 'https'}://${url}`;
 }
 
 /** Says when an element was found again after the page redrew it, so the agent knows. */
@@ -1372,7 +1406,7 @@ async function dispatch(ctx, method, params) {
     if (method === 'navigate') await sharedTab(tabId);
     else await gate(ctx, tabId);
     live(ctx);
-    if (method !== 'navigate' && method !== 'record') await showMark(tabId);
+    if (method !== 'navigate' && method !== 'record') await showMark(ctx, tabId);
     const out = await TAB_TOOLS[method](ctx, params);
     if (RECORDED.has(method)) await recordFrame(ctx, tabId, method.replaceAll('_', ' '), ctx.at);
     return out;
@@ -1399,7 +1433,7 @@ const UI = {
     if (tabId !== undefined) {
       const t = await chrome.tabs.get(tabId);
       const c = checkUrl(t.url || '', local.blocked);
-      tab = { shared: await isShared(t), usable: c.ok, reason: c.reason, host: c.host, allowed: c.ok && await hostAllowed(c.host) };
+      tab = { shared: await isShared(t), usable: c.ok, reason: c.reason, host: c.host, local: c.ok && isLocalHost(c.host), allowed: c.ok && await hostAllowed(c.host) };
     }
     const tabs = [];
     for (const groupId of session.groups) for (const t of await chrome.tabs.query({ groupId })) tabs.push({ id: t.id, title: t.title });

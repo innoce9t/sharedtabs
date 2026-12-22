@@ -55,9 +55,38 @@ export function checkUrl(url, patterns) {
   return { ok: true, origin: u.origin, host: normalizeHost(u.hostname) };
 }
 
-/** Whether the user's site permission covers a host. mode: all | session | specific | none */
+/**
+ * Whether a host is this computer or the local network: a router, NAS, printer or a local tool. Judged by
+ * the name only, so a public name that points at a local address is not caught.
+ */
+export function isLocalHost(rawHost) {
+  const host = normalizeHost(rawHost).replace(/^\[|\]$/g, '');
+  if (!host.includes('.') && !host.includes(':')) return true; // single-label intranet names, and localhost
+  if (/(^|\.)(localhost|local|internal|lan|home\.arpa|intranet|corp)$/.test(host)) return true;
+  const v4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (host.includes(':')) {
+    const mapped = host.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isLocalHost(mapped[1]);
+    if (/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(host)) { // the URL parser writes mapped IPv4 in hex
+      const [hi, lo] = host.split(':').slice(-2).map((h) => parseInt(h, 16));
+      return isLocalHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return host === '::' || host === '::1' || /^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe[89ab][0-9a-f]?:/.test(host);
+  }
+  return false;
+}
+
+/**
+ * Whether the user's site permission covers a host. mode: all | session | specific | none
+ * "Allow all" means sites on the web: local addresses are covered only when listed by name.
+ */
 export function siteAllowed(mode, host, allowed) {
-  if (mode === 'all' || mode === 'session') return true;
+  if (mode === 'all' || mode === 'session') return !isLocalHost(host) || hostInList(host, allowed);
   return mode === 'specific' && hostInList(host, allowed);
 }
 

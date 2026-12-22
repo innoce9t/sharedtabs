@@ -400,31 +400,75 @@ globalThis.__hermes ??= (() => {
   }
 
   // ---- on-page indicator. Lives in a closed shadow root, ignores the mouse, and hides for screenshots.
+  // Each agent has its own pointer, in its own colour, with its name on a tag.
   let mark = null;
-  let timer = 0;
-  function indicate(x, y) {
+  const LINGER = 5000;
+  const make = (tag, css, text) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; };
+  function showWho() {
+    const list = [...mark.agents.values()];
+    mark.pill.replaceChildren(...list.flatMap((a, i) => [
+      ...(i ? [document.createTextNode(i === list.length - 1 ? ' and ' : ', ')] : []),
+      make('span', `display:inline-block;width:8px;height:8px;border-radius:50%;background:${a.color};margin:0 6px 1px 0;vertical-align:middle;box-shadow:0 0 8px ${a.color}`),
+      make('span', 'all:unset', a.name),
+    ]), document.createTextNode(list.length > 1 ? ' are using this tab' : ' is using this tab'));
+  }
+  function indicate(x, y, who) {
+    const name = String(who?.name || 'An agent').slice(0, 40);
+    const color = /^#[0-9a-f]{6}$/i.test(who?.color || '') ? who.color : '#4f7cff';
     if (!mark?.host.isConnected) {
-      const host = document.createElement('div');
+      const host = make('div', 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647');
       host.setAttribute('aria-hidden', 'true');
-      host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
       const root = host.attachShadow({ mode: 'closed' });
-      const frame = document.createElement('div');
-      frame.style.cssText = 'position:fixed;inset:0;padding:3px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none';
-      const glow = document.createElement('div');
-      glow.style.cssText = 'position:fixed;inset:0;box-shadow:inset 0 0 40px #4f7cff66;pointer-events:none';
-      const pill = document.createElement('div');
-      pill.textContent = 'An agent is using this tab';
-      pill.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#141416d9;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 18px;border-radius:999px;border:1px solid #ffffff38;box-shadow:0 8px 32px #4f7cff66;backdrop-filter:blur(14px);pointer-events:none';
-      const dot = document.createElement('div');
-      dot.style.cssText = 'position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#4f7cff55;border:2px solid #4f7cff;box-shadow:0 0 18px #8b5cf6;box-sizing:border-box;pointer-events:none;display:none';
-      root.append(glow, frame, pill, dot);
+      const glow = make('div', 'position:fixed;inset:0;box-shadow:inset 0 0 40px #4f7cff66;pointer-events:none');
+      const frame = make('div', 'position:fixed;inset:0;padding:3px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none');
+      const pill = make('div', 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:80vw;background:#141416d9;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 18px;border-radius:999px;border:1px solid #ffffff38;box-shadow:0 8px 32px #4f7cff66;backdrop-filter:blur(14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none');
+      root.append(glow, frame, pill);
       document.documentElement.append(host);
-      mark = { host, dot };
+      mark = { host, root, pill, agents: new Map() };
     }
     mark.host.style.display = '';
-    if (typeof x === 'number') { mark.dot.style.display = ''; mark.dot.style.left = `${x}px`; mark.dot.style.top = `${y}px`; }
-    clearTimeout(timer);
-    timer = setTimeout(() => { mark?.host.remove(); mark = null; }, 5000);
+    let a = mark.agents.get(name);
+    if (!a) {
+      const move = 'left .32s cubic-bezier(.2,.8,.2,1),top .32s cubic-bezier(.2,.8,.2,1)';
+      const el = make('div', `position:fixed;left:0;top:0;width:0;height:0;display:none;transition:${move};pointer-events:none`);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.style.cssText = 'position:absolute;left:-3px;top:-2px;width:24px;height:24px;overflow:visible;filter:drop-shadow(0 2px 4px #0006)';
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      arrow.setAttribute('d', 'M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z');
+      arrow.setAttribute('stroke', '#fff');
+      arrow.setAttribute('stroke-width', '1.6');
+      arrow.setAttribute('stroke-linejoin', 'round');
+      svg.append(arrow);
+      const ring = make('div', 'position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid;box-sizing:border-box;opacity:0');
+      const tag = make('div', 'position:absolute;left:16px;top:20px;color:#fff;font:600 12px/1 system-ui,sans-serif;padding:5px 9px;border-radius:999px;border:1.5px solid #fff;box-shadow:0 4px 14px #0005;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis', name);
+      el.append(ring, svg, tag);
+      mark.root.append(el);
+      a = { name, el, arrow, ring, tag, move, timer: 0 };
+      mark.agents.set(name, a);
+    }
+    a.color = color;
+    a.arrow.setAttribute('fill', color);
+    a.ring.style.borderColor = color;
+    a.tag.style.background = color;
+    if (typeof x === 'number') {
+      const first = a.el.style.display === 'none';
+      if (first) a.el.style.transition = 'none';
+      a.el.style.left = `${x}px`;
+      a.el.style.top = `${y}px`;
+      a.el.style.display = '';
+      if (first) { a.el.getBoundingClientRect(); a.el.style.transition = a.move; } // appear in place, then glide
+      a.ring.animate?.([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 650, delay: first ? 0 : 320, easing: 'ease-out' });
+    }
+    showWho();
+    clearTimeout(a.timer);
+    const m = mark;
+    a.timer = setTimeout(() => {
+      a.el.remove();
+      if (mark !== m) return;
+      mark.agents.delete(name);
+      if (mark.agents.size) showWho(); else { mark.host.remove(); mark = null; }
+    }, LINGER);
   }
   const hideIndicator = () => { if (mark) mark.host.style.display = 'none'; };
 

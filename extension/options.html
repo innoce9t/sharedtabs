@@ -17,7 +17,7 @@
           <legend><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Site permission</legend>
           <p class="desc">Which sites agents can use in shared tabs.</p>
           <div class="choices">
-          <label><input type="radio" name="mode" value="all"> <span><strong>Allow all</strong><br><span class="small muted">Every site except the blocked ones.</span></span></label>
+          <label><input type="radio" name="mode" value="all"> <span><strong>Allow all</strong><br><span class="small muted">Every site on the web except the blocked ones. Addresses on this computer or your local network, like localhost or your router, need adding to Allowed sites.</span></span></label>
           <label><input type="radio" name="mode" value="specific"> <span><strong>Allow specific</strong><br><span class="small muted">Only the sites you list.</span></span></label>
           <label><input type="radio" name="mode" value="session"> <span><strong>Allow until Chrome closes</strong><br><span class="small muted">Every site except the blocked ones, then back to Not allowed.</span></span></label>
           <label><input type="radio" name="mode" value="none"> <span><strong>Not allowed</strong><br><span class="small muted">Agents can't use any site.</span></span></label>
@@ -26,7 +26,7 @@
         </fieldset>
         <div id="specific" class="card" hidden>
           <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Allowed sites</h2>
-          <p class="desc">One per line. <code>example.com</code> includes subdomains. The blocked list still wins.</p>
+          <p class="desc" id="alloweddesc">One per line. <code>example.com</code> includes subdomains. The blocked list still wins.</p>
           <textarea id="allowed" class="short" spellcheck="false" aria-label="Allowed sites"></textarea>
         </div>
         <div class="card">
