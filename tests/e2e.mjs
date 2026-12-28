@@ -67,7 +67,7 @@ const server = http.createServer((q, r) => {
   if (q.url === '/busy') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><title>Busy</title><body style="margin:0"><canvas id=c width=1900 height=4000></canvas><script>const g=c.getContext("2d"),d=g.createImageData(1900,4000);for(let i=0;i<d.data.length;i++)d.data[i]=i%4===3?255:Math.random()*256;g.putImageData(d,0,0)</script>'); }
   if (q.url === '/play') { r.setHeader('content-type', 'text/html'); return r.end(`<!doctype html><title>Play</title><style>#menu{display:none}#m:hover #menu{display:block}</style><body style="margin:20px">
     <div id=m><button>Products</button><div id=menu>secret menu</div></div>
-    <input type=search name=q placeholder="Type here"><button>Apply now</button><button>Cancel</button><a href="/next">Pricing plans</a>
+    <input type=search name=q placeholder="Type here"><button onclick="o.textContent='applied'">Apply now</button><button>Cancel</button><a href="/next">Pricing plans</a>
     <div id=slider style="width:300px;height:30px;background:#ddd;position:relative"><div id=knob tabindex=0 aria-label="Knob" style="width:30px;height:30px;background:#333;position:absolute;left:0"></div></div>
     <div id=card draggable=true tabindex=0 aria-label="Card" style="width:80px;height:30px;background:#fc9">card</div><div id=bin tabindex=0 aria-label="Bin" style="width:200px;height:60px;background:#9cf">bin</div>
     <div id=zone tabindex=0 aria-label="Dropzone" style="width:200px;height:60px;background:#cfc">drop files</div><div tabindex=0 aria-label="Plain area" style="width:200px;height:40px">plain</div>
@@ -112,12 +112,30 @@ async function page(match) {
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let lastId = 0;
+  const send = async (method, params = {}) => {
+    const id = ++lastId; // a late reply must never be taken for a newer command's
+    const p = new Promise((r) => { ws.addEventListener('message', function on(e) { const m = JSON.parse(e.data); if (m.id === id) { ws.removeEventListener('message', on); r(m); } }); });
+    ws.send(JSON.stringify({ id, method, params }));
+    const m = await p;
+    if (m.error) throw new Error(m.error.message);
+    return m;
+  };
   return {
+    /** A press by the user, not by the agent. */
+    async press(x, y) {
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
+    },
+    /** Middle of a button in the bar, which is in a closed shadow root, or null. */
+    async done(label = 'Done, hand control back') {
+      const { result } = await send('DOM.getDocument', { depth: -1, pierce: true });
+      const find = (n) => (n.attributes?.includes(label) ? n : [...(n.children || []), ...(n.shadowRoots || [])].map(find).find(Boolean));
+      const n = find(result.root);
+      if (!n) return null;
+      const [q] = (await send('DOM.getContentQuads', { nodeId: n.nodeId })).result.quads;
+      return { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2 };
+    },
     async eval(expression) {
-      const id = ++lastId; // a late reply must never be taken for a newer command's
-      const p = new Promise((r) => { ws.addEventListener('message', function on(e) { const m = JSON.parse(e.data); if (m.id === id) { ws.removeEventListener('message', on); r(m); } }); });
-      ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-      const m = await p;
+      const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
       if (m.result.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description);
       return m.result.result.value;
     },
@@ -425,7 +443,9 @@ try {
     assert.match(await f('pricing link'), /Pricing plans/);
     assert.match(await f('zebra crossing'), /Nothing matched/);
     const ref = (await f('apply button')).match(/\[ref=(\w+)\]/)[1];
-    assert.equal((await mcp.tool('click', { tabId: tab, ref })).error, false);
+    const c = await mcp.tool('click', { tabId: tab, ref });
+    assert.equal(c.error, false, c.text);
+    assert.match(await read(), /applied/); // the hover menu above it closed on the way, which moved the button
   });
   await step('drag a slider, and drag and drop', async () => {
     let t = await reload();
@@ -498,7 +518,7 @@ try {
     await mcp.tool('get_text', { tabId: tab });
     assert.equal(await count(), 1);
     assert.doesNotMatch((await mcp.tool('get_text', { tabId: tab })).text, /agent is using/);
-    await until(async () => (await count()) === 0, 'indicator removed', 8000);
+    await until(async () => (await count()) === 0, 'indicator removed', 14000);
     await ui({ type: 'setIndicator', on: false });
     await mcp.tool('get_text', { tabId: tab });
     assert.equal(await count(), 0);
@@ -742,6 +762,104 @@ try {
     assert.match(color['Claude Code'] || '', /^#[0-9a-f]{6}$/);
     assert.match(color.codex || '', /^#[0-9a-f]{6}$/);
     assert.notEqual(color['Claude Code'], color.codex);
+  });
+  await step('a click takes control, and Done hands it back', async () => {
+    await mcp.tool('navigate', { tabId: tab, url: `${base}/` });
+    const p = await page(`127.0.0.1:${server.address().port}/`);
+    const at = await p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Press me')); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); window.seen = 0; addEventListener('pointerdown', () => seen++, true); addEventListener('click', () => seen++, true); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const held = async () => /userInControl/.test((await mcp.tool('list_tabs')).text);
+    const working = mcp.tool('wait', { tabId: tab, text: 'never appears', seconds: 20 });
+    await sleep(900);
+    await p.eval(`document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })), window.seen = 0`);
+    assert.equal(await held(), false, 'a page cannot fake it');
+    await p.press(at.x, at.y);
+    assert.match((await working).text, /user took control/);
+    assert.equal(await p.eval('seen'), 0, 'the press that takes control is kept from the page');
+    assert.equal(await held(), true);
+    assert.doesNotMatch((await mcp.tool('list_tabs')).text, /127\.0\.0\.1/);
+    assert.match((await mcp.tool('tab_group', { tabIds: [tab] })).text, /user has control|only group/);
+    await p.press(at.x, at.y);
+    assert.equal(await p.eval('seen'), 2, 'now the page gets the user\'s clicks');
+    // The bar follows the user to the next page.
+    await p.eval(`location.href = '/?next'`);
+    await until(async () => (await p.done().catch(() => null)), 'bar on the next page', 8000);
+    const refused = [mcp.tool('get_text', { tabId: tab }), mcp.tool('navigate', { tabId: tab, url: 'reload' }), mcp.tool('close_tab', { tabId: tab })];
+    let early = false;
+    Promise.race(refused).then(() => { early = true; });
+    await sleep(1500);
+    assert.equal(early, false, 'calls wait while the user has control');
+    const d = await p.done();
+    await p.press(d.x, d.y);
+    for (const r of await Promise.all(refused)) assert.match(r.text, /handed it back/);
+    assert.equal(await p.done(), null);
+    assert.equal(await held(), false);
+    assert.match((await mcp.tool('get_text', { tabId: tab })).text, /Some page text/);
+    p.close();
+  });
+  await step('only the chosen agent resumes, and the other later', async () => {
+    const second = new Mcp({ HERMES_CHROME_STATE: state });
+    await second.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex' } });
+    await second.tool('get_text', { tabId: tab });
+    await mcp.tool('get_text', { tabId: tab });
+    const p = await page(`127.0.0.1:${server.address().port}/`);
+    const push = async (label) => { const b = await until(() => p.done(label), label, 4000); await p.press(b.x, b.y); };
+    await p.press(300, 200);
+    await push('Choose which agents to resume');
+    await until(async () => (await p.done('Resume codex').catch(() => null)), 'list', 4000);
+    const waiting = [mcp.tool('get_text', { tabId: tab }), second.tool('get_text', { tabId: tab })];
+    await sleep(400);
+    // Everyone starts ticked. Untick all but codex.
+    const { ok } = await (await optionsPage()).eval(`chrome.runtime.sendMessage({ type: 'state', tabId: ${tab} })`);
+    const others = ok.tab.agents.map((a) => a.name).filter((n) => n !== 'codex');
+    assert.ok(others.length && ok.tab.agents.length > others.length, JSON.stringify(ok.tab.agents));
+    for (const n of others) await push(`Resume ${n}`);
+    await push('Resume codex, keep the others paused');
+    const [mine, codex] = await Promise.all(waiting);
+    assert.match(mine.text, /left you paused/);
+    assert.match(codex.text, /handed it back/);
+    assert.match((await second.tool('get_text', { tabId: tab })).text, /Some page text/);
+    assert.match((await second.tool('list_tabs')).text, /127\.0\.0\.1/);
+    assert.match((await mcp.tool('list_tabs')).text, /youArePaused/);
+    let early = false;
+    const later = mcp.tool('get_text', { tabId: tab }).then((r) => { early = true; return r; });
+    await sleep(1200);
+    assert.equal(early, false, 'the paused agent waits');
+    assert.match((await second.tool('get_text', { tabId: tab })).text, /Some page text/); // and holds nobody up
+    for (const n of others) await ui({ type: 'resumeAgent', tabId: tab, name: n });
+    assert.match((await later).text, /handed it back/);
+    assert.match((await mcp.tool('get_text', { tabId: tab })).text, /Some page text/);
+    second.close();
+    p.close();
+  });
+  await step('control from the popup, also with the indicator off', async () => {
+    await ui({ type: 'setIndicator', on: false });
+    await mcp.tool('get_text', { tabId: tab });
+    await ui({ type: 'takeControl', tabId: tab });
+    const p = await page(`127.0.0.1:${server.address().port}/`);
+    await until(() => p.done(), 'bar');
+    const call = mcp.tool('read_page', { tabId: tab });
+    await sleep(500);
+    await ui({ type: 'handBack', tabId: tab });
+    assert.match((await call).text, /handed it back/);
+    assert.equal(await p.done(), null);
+    p.close();
+    await ui({ type: 'setIndicator', on: true });
+    assert.match((await mcp.tool('click', { tabId: tab, ref: refOf(await read(), 'Press me') })).text, /Clicked/);
+    assert.doesNotMatch((await mcp.tool('list_tabs')).text, /userInControl/); // the agent's own press is not taken for the user's
+  });
+  await step('a click in an embedded frame takes control too', async () => {
+    await settings(['127.0.0.1', 'localhost']);
+    await mcp.tool('navigate', { tabId: tab, url: `${base}/job` });
+    await until(async () => (await read()).includes('frame words'), 'frame read');
+    const p = await page(`127.0.0.1:${server.address().port}/job`);
+    const at = await p.eval(`(() => { const f = document.querySelector('iframe'); f.scrollIntoView(); const r = f.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 60 }; })()`);
+    await sleep(500);
+    await p.press(at.x, at.y);
+    await until(async () => /userInControl/.test((await mcp.tool('list_tabs')).text), 'control taken');
+    await ui({ type: 'handBack', tabId: tab });
+    p.close();
+    await settings(['127.0.0.1']);
+    await mcp.tool('navigate', { tabId: tab, url: `${base}/` });
   });
   await step('Stop halts work in progress, and Resume restores it', async () => {
     const opt = await optionsPage();

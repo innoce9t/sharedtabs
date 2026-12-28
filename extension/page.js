@@ -400,57 +400,124 @@ globalThis.__hermes ??= (() => {
   }
 
   // ---- on-page indicator. Lives in a closed shadow root, ignores the mouse, and hides for screenshots.
-  // Each agent has its own pointer, in its own colour, with its name on a tag.
+  // Each agent has its own pointer, in its own colour, with its name on a tag. A bar at the bottom says who is
+  // working. While it shows, a click by the user takes control: see "the user taking control" below.
   let mark = null;
-  const LINGER = 5000;
+  let control = null; // the bar shown while the user has control
+  const LINGER = 10000; // long enough to stay up while an agent thinks between steps
+  const FONT = 'system-ui,sans-serif';
   const make = (tag, css, text) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; };
-  function showWho() {
-    const list = [...mark.agents.values()];
-    mark.pill.replaceChildren(...list.flatMap((a, i) => [
-      ...(i ? [document.createTextNode(i === list.length - 1 ? ' and ' : ', ')] : []),
-      make('span', `display:inline-block;width:8px;height:8px;border-radius:50%;background:${a.color};margin:0 6px 1px 0;vertical-align:middle;box-shadow:0 0 8px ${a.color}`),
-      make('span', 'all:unset', a.name),
-    ]), document.createTextNode(list.length > 1 ? ' are using this tab' : ' is using this tab'));
+  const draw = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+  const colorOf = (who) => (/^#[0-9a-f]{6}$/i.test(who?.color || '') ? who.color : '#4f7cff');
+  const BAR = `position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:calc(100vw - 24px);height:34px;background:#141416;color:#fff;font:600 12.5px/1.2 ${FONT};direction:ltr;border-radius:999px;border:1px solid #ffffff2e;box-shadow:0 4px 18px #0005;white-space:nowrap`;
+  const CUT = 'overflow:hidden;text-overflow:ellipsis';
+  /** The SharedTabs character in an agent's colour. It blinks now and then. */
+  function face(color) {
+    const eyes = draw('g', { fill: '#fff' }, draw('rect', { x: 9, y: 11, width: 3.4, height: 8, rx: 1.7 }), draw('rect', { x: 16.6, y: 11, width: 3.4, height: 8, rx: 1.7 }));
+    eyes.style.cssText = 'transform-origin:14.5px 15px';
+    const svg = draw('svg', { viewBox: '0 0 28 28', 'aria-hidden': 'true' }, draw('rect', { x: 1, y: 1, width: 27, height: 27, rx: 9, fill: color }), eyes);
+    svg.style.cssText = 'flex:none;width:20px;height:20px';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) eyes.animate?.([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1)', offset: 0.94 }, { transform: 'scaleY(.1)', offset: 0.97 }, { transform: 'scaleY(1)' }], { duration: 3600, iterations: Infinity });
+    return svg;
   }
-  function indicate(x, y, who) {
-    const name = String(who?.name || 'An agent').slice(0, 40);
-    const color = /^#[0-9a-f]{6}$/i.test(who?.color || '') ? who.color : '#4f7cff';
-    if (!mark?.host.isConnected) {
-      const host = make('div', 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647');
-      host.setAttribute('aria-hidden', 'true');
-      const root = host.attachShadow({ mode: 'closed' });
-      const glow = make('div', 'position:fixed;inset:0;box-shadow:inset 0 0 40px #4f7cff66;pointer-events:none');
-      const frame = make('div', 'position:fixed;inset:0;padding:3px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none');
-      const pill = make('div', 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:80vw;background:#141416d9;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 18px;border-radius:999px;border:1px solid #ffffff38;box-shadow:0 8px 32px #4f7cff66;backdrop-filter:blur(14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none');
-      root.append(glow, frame, pill);
-      document.documentElement.append(host);
-      mark = { host, root, pill, agents: new Map() };
-    }
-    mark.host.style.display = '';
+  function newHost() {
+    const host = make('div', 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647');
+    const root = host.attachShadow({ mode: 'closed' });
+    document.documentElement.append(host);
+    return { host, root };
+  }
+  function newMark() {
+    const { host, root } = newHost();
+    host.setAttribute('aria-hidden', 'true');
+    const hint = make('div', `position:fixed;left:0;top:0;display:none;background:#141416;color:#fff;font:600 12px/1 ${FONT};direction:ltr;padding:8px 12px;border-radius:999px;border:1px solid #ffffff2e;box-shadow:0 4px 18px #0006;white-space:nowrap`, 'Click to take control');
+    root.append(hint);
+    mark = { host, root, hint, bar: null, agents: new Map(), timer: 0 };
+  }
+  function removeMark() {
+    if (!mark) return;
+    clearTimeout(mark.timer);
+    for (const a of mark.agents.values()) clearTimeout(a.timer);
+    mark.host.remove();
+    mark = null;
+  }
+  /** One or two agents are named in the bar. More, or a narrow page, and it shows their faces, a count and the latest action. */
+  function arrange(latest) {
+    const list = [...mark.agents.values()];
+    const crowd = list.length > 2 || (list.length > 1 && innerWidth < 640);
+    list.forEach((a, i) => {
+      a.label.style.display = a.doing.style.display = crowd ? 'none' : '';
+      a.chip.style.display = crowd && i > 4 ? 'none' : 'flex';
+      a.chip.style.marginLeft = crowd && i ? '-11px' : '';
+      a.chip.style.borderRadius = '7px';
+      a.chip.style.boxShadow = crowd ? '0 0 0 2px #141416' : '';
+    });
+    mark.sum.style.display = crowd ? 'flex' : 'none';
+    mark.count.textContent = `${list.length} agents`;
+    if (latest) mark.last.textContent = `${latest.name}: ${latest.doing.textContent}`;
+    else if (![...mark.agents.keys()].some((n) => mark.last.textContent.startsWith(`${n}: `))) mark.last.textContent = 'Working';
+  }
+  /** An agent's pointer and its place in the bar, made on first use. */
+  function agentIn(name, color) {
     let a = mark.agents.get(name);
     if (!a) {
       const move = 'left .32s cubic-bezier(.2,.8,.2,1),top .32s cubic-bezier(.2,.8,.2,1)';
-      const el = make('div', `position:fixed;left:0;top:0;width:0;height:0;display:none;transition:${move};pointer-events:none`);
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24');
+      const el = make('div', `position:fixed;left:0;top:0;width:0;height:0;display:none;transition:${move}`);
+      const arrow = draw('path', { d: 'M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z', fill: color, stroke: '#fff', 'stroke-width': 1.6, 'stroke-linejoin': 'round' });
+      const svg = draw('svg', { viewBox: '0 0 24 24' }, arrow);
       svg.style.cssText = 'position:absolute;left:-3px;top:-2px;width:24px;height:24px;overflow:visible;filter:drop-shadow(0 2px 4px #0006)';
-      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      arrow.setAttribute('d', 'M3 2 L10.5 21 L13.1 12.9 L21 10.3 Z');
-      arrow.setAttribute('stroke', '#fff');
-      arrow.setAttribute('stroke-width', '1.6');
-      arrow.setAttribute('stroke-linejoin', 'round');
-      svg.append(arrow);
-      const ring = make('div', 'position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid;box-sizing:border-box;opacity:0');
-      const tag = make('div', 'position:absolute;left:16px;top:20px;color:#fff;font:600 12px/1 system-ui,sans-serif;padding:5px 9px;border-radius:999px;border:1.5px solid #fff;box-shadow:0 4px 14px #0005;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis', name);
+      const ring = make('div', `position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid ${color};box-sizing:border-box;opacity:0`);
+      const tag = make('div', `position:absolute;left:16px;top:20px;background:${color};color:#fff;font:600 12px/1 ${FONT};padding:5px 9px;border-radius:999px;border:1.5px solid #fff;box-shadow:0 4px 14px #0005;white-space:nowrap;max-width:220px;${CUT}`, name);
       el.append(ring, svg, tag);
+      const doing = make('span', `color:#b9b9c3;font-weight:400;${CUT}`);
+      const chip = make('div', 'display:flex;align-items:center;gap:7px;min-width:0');
+      const label = make('span', `flex:none;max-width:200px;${CUT}`, name);
+      chip.append(face(color), label, doing);
       mark.root.append(el);
-      a = { name, el, arrow, ring, tag, move, timer: 0 };
+      mark.bar.insertBefore(chip, mark.sum);
+      a = { name, color, el, ring, move, label, doing, chip, timer: 0 };
       mark.agents.set(name, a);
     }
-    a.color = color;
-    a.arrow.setAttribute('fill', color);
-    a.ring.style.borderColor = color;
-    a.tag.style.background = color;
+    return a;
+  }
+  function linger(a) {
+    clearTimeout(a.timer);
+    const m = mark;
+    a.timer = setTimeout(() => {
+      a.el.remove();
+      a.chip.remove();
+      if (mark !== m) return;
+      mark.agents.delete(a.name);
+      if (mark.agents.size) arrange(); else removeMark();
+    }, LINGER);
+  }
+  function indicate(x, y, who) {
+    release(); // the extension only sends this when an agent may work here
+    const name = String(who?.name || 'An agent').slice(0, 40);
+    const color = colorOf(who);
+    if (!mark?.host.isConnected) { removeMark(); newMark(); }
+    if (!mark.bar) {
+      const glow = make('div', 'position:fixed;inset:0;box-shadow:inset 0 0 40px #4f7cff66');
+      const frame = make('div', 'position:fixed;inset:0;padding:3px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)');
+      mark.bar = make('div', `${BAR};padding:0 14px 0 7px`);
+      mark.count = make('span', 'flex:none');
+      mark.last = make('span', `color:#b9b9c3;font-weight:400;${CUT}`);
+      mark.sum = make('div', 'display:none;align-items:center;gap:7px;min-width:0');
+      mark.sum.append(mark.count, mark.last);
+      mark.bar.append(mark.sum);
+      mark.root.prepend(glow, frame, mark.bar);
+    }
+    if (mark.host.style.display) mark.host.style.display = '';
+    for (const p of Array.isArray(who?.paused) ? who.paused : []) {
+      const other = agentIn(String(p.name).slice(0, 40), colorOf(p));
+      other.doing.textContent = 'Paused';
+      other.chip.style.opacity = '.5';
+      other.el.style.display = 'none';
+      linger(other);
+    }
+    const a = agentIn(name, color);
+    a.chip.style.opacity = '';
+    a.doing.textContent = String(who?.doing || 'Working').slice(0, 60);
+    arrange(a);
     if (typeof x === 'number') {
       const first = a.el.style.display === 'none';
       if (first) a.el.style.transition = 'none';
@@ -460,17 +527,129 @@ globalThis.__hermes ??= (() => {
       if (first) { a.el.getBoundingClientRect(); a.el.style.transition = a.move; } // appear in place, then glide
       a.ring.animate?.([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 650, delay: first ? 0 : 320, easing: 'ease-out' });
     }
-    showWho();
-    clearTimeout(a.timer);
-    const m = mark;
-    a.timer = setTimeout(() => {
-      a.el.remove();
-      if (mark !== m) return;
-      mark.agents.delete(name);
-      if (mark.agents.size) showWho(); else { mark.host.remove(); mark = null; }
-    }, LINGER);
+    linger(a);
   }
   const hideIndicator = () => { if (mark) mark.host.style.display = 'none'; };
+
+  // ---- the user taking control. The agent's presses arrive as real input too, so the one it is about to make
+  // is known by where it will land; any other press is the user's. The press that takes control is kept from the page.
+  let agentAt = null; // { x, y, until }: where the agent's pointer is
+  const agents = (e) => !!agentAt && performance.now() < agentAt.until && Math.abs(e.clientX - agentAt.x) < 3 && Math.abs(e.clientY - agentAt.y) < 3;
+  const connected = () => !!globalThis.chrome?.runtime?.id; // false once the extension was updated or removed
+  const watching = () => !!mark?.host.isConnected && !control && connected();
+  /** For embedded frames, which have no bar of their own. */
+  function watchUser() {
+    if (!mark?.host.isConnected) { removeMark(); newMark(); }
+    clearTimeout(mark.timer);
+    if (!mark.bar) mark.timer = setTimeout(removeMark, LINGER);
+  }
+  const tell = (type, only) => chrome.runtime.sendMessage({ type, only }).then((r) => { if (r?.error) throw new Error(r.error); });
+  let keeping = false; // the rest of the press that took control
+  for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    addEventListener(t, (e) => {
+      if (!e.isTrusted) return;
+      if (t === 'pointerdown') {
+        const bar = e.clientX >= document.documentElement.clientWidth && e.clientX < innerWidth; // scrolling is fine without control
+        keeping = e.button === 0 && e.pointerType !== 'touch' && !bar && watching() && !agents(e);
+        if (keeping) {
+          const all = [...mark.agents.values()].map(({ name, color }) => ({ name, color }));
+          removeMark();
+          if (window === top) showControl(all); // at once; the extension confirms it
+          tell('takeControl').catch(() => release());
+        }
+      }
+      if (!keeping) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (t === 'click') keeping = false;
+    }, { capture: true, passive: false });
+  }
+  addEventListener('mousemove', (e) => {
+    if (!mark || !e.isTrusted || (!e.movementX && !e.movementY)) return;
+    if (!watching() || e.buttons || agents(e)) { mark.hint.style.display = 'none'; return; }
+    const h = mark.hint;
+    h.style.display = '';
+    h.style.transform = `translate(${Math.max(4, Math.min(e.clientX + 14, innerWidth - h.offsetWidth - 4))}px,${Math.max(4, Math.min(e.clientY + 18, innerHeight - h.offsetHeight - 4))}px)`;
+  }, { capture: true, passive: true });
+  document.addEventListener('mouseout', (e) => { if (mark && !e.relatedTarget) mark.hint.style.display = 'none'; }, { capture: true, passive: true });
+  /** "You're in control", with Done. With several agents, a list to choose who resumes; the others stay paused. */
+  function showControl(who) {
+    const list = (Array.isArray(who) ? who : []).map((a) => ({ name: String(a.name).slice(0, 40), color: colorOf(a), on: true }));
+    const key = JSON.stringify(list);
+    removeMark();
+    if (control?.key === key && control.host.isConnected) return; // keeps what the user has chosen so far
+    control?.host.remove();
+    const { host, root } = newHost();
+    const bar = make('div', `${BAR};pointer-events:auto;cursor:default;padding:0 5px 0 7px`);
+    bar.setAttribute('role', 'status');
+    const done = make('button', `all:unset;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:5px;height:24px;margin-left:3px;padding:0 11px 0 9px;border-radius:999px;background:linear-gradient(135deg,#4f7cff,#8b5cf6);color:#fff;font:600 12.5px/1 ${FONT};cursor:pointer`);
+    const tick = draw('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, draw('path', { d: 'M5 12.5l4.5 4.5L19 7.5' }));
+    tick.style.cssText = 'width:12px;height:12px';
+    const word = make('span', '');
+    done.append(tick, word);
+    const ring = (b) => {
+      b.onfocus = () => { if (b.matches(':focus-visible')) b.style.outline = '2px solid #fff'; };
+      b.onblur = () => { b.style.outline = ''; };
+    };
+    ring(done);
+    const label = () => {
+      const on = list.filter((a) => a.on);
+      word.textContent = on.length === list.length ? 'Done' : on.length === 1 ? `Resume ${on[0].name}` : on.length ? `Resume ${on.length}` : 'Choose an agent';
+      done.setAttribute('aria-label', on.length === list.length ? 'Done, hand control back' : `${word.textContent}${on.length ? ', keep the others paused' : ''}`);
+      done.disabled = !on.length && !!list.length;
+      done.style.opacity = done.disabled ? '.5' : '';
+    };
+    label();
+    done.onclick = (e) => {
+      if (!e.isTrusted) return;
+      done.style.opacity = '.6';
+      if (!connected()) { release(); return; }
+      tell('handBack', list.every((a) => a.on) ? undefined : list.filter((a) => a.on).map((a) => a.name)).then(release, () => { done.style.opacity = ''; });
+    };
+    const title = make('span', 'flex:none', "You're in control");
+    if (list.length < 2) {
+      bar.append(face(list[0]?.color || '#4f7cff'), title, make('span', `color:#b9b9c3;font-weight:400;${CUT}`, `${list[0]?.name || 'Your agent'} is paused`), done);
+    } else {
+      const menu = make('div', `position:fixed;left:50%;bottom:56px;transform:translateX(-50%);display:none;box-sizing:border-box;width:250px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px);overflow:auto;padding:6px;background:#141416;color:#fff;font:600 12.5px/1.2 ${FONT};direction:ltr;border-radius:14px;border:1px solid #ffffff2e;box-shadow:0 8px 28px #0006;pointer-events:auto`);
+      menu.setAttribute('role', 'group');
+      menu.setAttribute('aria-label', 'Agents to resume');
+      menu.append(make('div', 'padding:6px 8px 8px;color:#b9b9c3;font-weight:400', 'Who can continue in this tab?'));
+      for (const a of list) {
+        const row = make('button', 'all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;height:34px;padding:0 8px;border-radius:9px;cursor:pointer');
+        const box = draw('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: '#fff', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, draw('path', { d: 'M5 12.5l4.5 4.5L19 7.5' }));
+        const show = () => {
+          row.setAttribute('aria-checked', String(a.on));
+          box.style.cssText = `flex:none;width:17px;height:17px;padding:2px;box-sizing:border-box;border-radius:5px;border:1.5px solid ${a.on ? '#6f6bff' : '#ffffff66'};background:${a.on ? '#6f6bff' : 'transparent'}`;
+          box.firstChild.style.opacity = a.on ? '1' : '0';
+        };
+        row.setAttribute('role', 'checkbox');
+        row.setAttribute('aria-label', `Resume ${a.name}`);
+        row.append(face(a.color), make('span', `flex:1;min-width:0;white-space:nowrap;${CUT}`, a.name), box);
+        row.onmouseenter = () => { row.style.background = '#ffffff14'; };
+        row.onmouseleave = () => { row.style.background = ''; };
+        ring(row);
+        row.onclick = (e) => { if (e.isTrusted) { a.on = !a.on; show(); label(); } };
+        show();
+        menu.append(row);
+      }
+      const pick = make('button', 'all:unset;box-sizing:border-box;display:flex;align-items:center;gap:5px;min-width:0;height:24px;padding:0 8px;border-radius:999px;background:#ffffff1a;color:#d6d6de;font-weight:400;cursor:pointer');
+      const arrow = draw('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, draw('path', { d: 'M6 15l6-6 6 6' }));
+      arrow.style.cssText = 'flex:none;width:11px;height:11px';
+      pick.append(make('span', CUT, `${list.length} agents paused`), arrow);
+      pick.setAttribute('aria-label', 'Choose which agents to resume');
+      pick.setAttribute('aria-expanded', 'false');
+      ring(pick);
+      const open = (on) => { menu.style.display = on ? 'block' : 'none'; pick.setAttribute('aria-expanded', String(on)); };
+      pick.onclick = (e) => { if (e.isTrusted) open(menu.style.display === 'none'); };
+      root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.style.display !== 'none') { e.stopPropagation(); open(false); pick.focus(); } });
+      bar.append(face(list.at(-1).color), title, pick, done);
+      root.append(menu);
+    }
+    root.append(bar);
+    control = { host, key };
+  }
+  function release() { control?.host.remove(); control = null; }
+  addEventListener('pageshow', (e) => { if (e.persisted) { release(); removeMark(); } }); // an old page from history; the extension says what is true now
 
   // Whether a real press has reached this document since the last arm().
   let pressed = null; // null until armed, so a page reached by the click itself never warns
@@ -575,10 +754,10 @@ globalThis.__hermes ??= (() => {
     present: (ref) => !!byRef.get(ref)?.deref()?.isConnected,
     arm: (ref) => { pressed = false; astray = false; aimed = ref ? byRef.get(ref) : null; },
     wasPressed: () => ({ pressed, astray }),
-    forgetPointer: () => { pointer = null; },
+    forgetPointer: (x, y) => { pointer = null; agentAt = { x, y, until: performance.now() + 30000 }; },
     pointerAt: () => pointer,
     expectChild, callParent, childPoint, pointInChild, childFocused, fileInput, setFiles,
-    dropFiles, search, indicate, hideIndicator,
+    dropFiles, search, indicate, hideIndicator, watchUser, control: showControl, release,
     read, text, locate, focusInfo, selectAll, setValue,
     hasText: (t) => (document.body?.innerText || '').includes(t),
     pointInfo: (x, y) => { const el = deepPoint(x, y); return { frame: isFrame(el) }; },

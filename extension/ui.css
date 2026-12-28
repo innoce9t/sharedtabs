@@ -152,6 +152,9 @@ li { min-width: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid va
 .log li { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
 .log .what { font-weight: 600; text-transform: capitalize; }
 .log .bad .what { color: var(--stop); }
+#agents li { padding: 6px 6px 6px 14px; }
+#agents span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#agents button { flex: none; width: auto; padding: 6px 12px; }
 ul.plain { display: block; list-style: disc; padding-left: 20px; color: var(--muted); }
 ul.plain li { padding: 4px 0; border: 0; background: none; white-space: normal; overflow: visible; }
 ul.plain li::marker { color: var(--accent); }

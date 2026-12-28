@@ -40,10 +40,27 @@ async function render() {
   $('share').className = t?.shared ? '' : 'primary';
   $('share').disabled = !s.consent || !t || (!t.usable && !t.shared);
   $('share').onclick = () => run({ type: t.shared ? 'unshare' : 'share', tabId: active.id });
+  $('control').hidden = !t?.shared;
+  $('control').className = t?.held ? 'primary' : '';
+  $('control').textContent = t?.held ? (t.agents.length > 1 ? 'Hand back to all agents' : 'Hand back control') : 'Take control of this tab';
+  $('control').onclick = () => run({ type: t.held ? 'handBack' : 'takeControl', tabId: active.id });
+  $('agents').hidden = !t?.shared || !t.agents.length || (t.held && t.agents.length < 2);
+  const who = JSON.stringify([t?.held, t?.agents]);
+  if ($('agents').dataset.shown !== who) { // redrawn only on a change, so a button is never swapped while it is pressed
+    $('agents').dataset.shown = who;
+    $('agents').replaceChildren(...(t?.agents || []).map((a) => {
+      const row = Object.assign(document.createElement('li'), { className: 'row small' });
+      const btn = Object.assign(document.createElement('button'), { className: 'small', textContent: t.held ? 'Resume only this' : 'Resume', onclick: () => run({ type: 'resumeAgent', tabId: active.id, name: a.name }) });
+      btn.setAttribute('aria-label', `${btn.textContent}: ${a.name}`);
+      row.append(Object.assign(document.createElement('span'), { textContent: t.held ? a.name : `${a.name} is paused`, title: a.name }), btn);
+      return row;
+    }));
+  }
   $('stop').textContent = s.paused ? 'Resume agents' : 'Stop agents';
   $('stop').className = s.paused ? 'primary' : 'stop';
   $('stop').onclick = () => run({ type: s.paused ? 'resume' : 'stop' });
-  $('note').textContent = t && !t.usable ? t.reason
+  $('note').textContent = t?.held ? `You're in control of this tab. Agents can't use or read it until you hand it back.`
+    : t && !t.usable ? t.reason
     : t && !t.allowed && t.local && s.permission !== 'specific' ? `${t.host} is on this computer or your local network. ${PERM[s.permission]} doesn't cover these; allow it by name.`
       : t && !t.allowed ? `Site permission doesn't cover ${t.host}, so agents can't use this page.`
       : 'Agents only see tabs in the SharedTabs group.';

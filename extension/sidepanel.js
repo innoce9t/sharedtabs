@@ -29,6 +29,22 @@ async function render() {
   $('share').textContent = t?.shared ? 'Stop sharing this tab' : 'Share this tab';
   $('share').disabled = !s.consent || !t || (!t.usable && !t.shared);
   $('share').onclick = () => run({ type: t.shared ? 'unshare' : 'share', tabId: tab.id });
+  $('control').hidden = !t?.shared;
+  $('control').className = t?.held ? 'primary' : '';
+  $('control').textContent = t?.held ? (t.agents.length > 1 ? 'Hand back to all agents' : 'Hand back control') : 'Take control of this tab';
+  $('control').onclick = () => run({ type: t.held ? 'handBack' : 'takeControl', tabId: tab.id });
+  $('agents').hidden = !t?.shared || !t.agents.length || (t.held && t.agents.length < 2);
+  const who = JSON.stringify([t?.held, t?.agents]);
+  if ($('agents').dataset.shown !== who) { // redrawn only on a change, so a button is never swapped while it is pressed
+    $('agents').dataset.shown = who;
+    $('agents').replaceChildren(...(t?.agents || []).map((a) => {
+      const row = Object.assign(document.createElement('li'), { className: 'row small' });
+      const btn = Object.assign(document.createElement('button'), { className: 'small', textContent: t.held ? 'Resume only this' : 'Resume', onclick: () => run({ type: 'resumeAgent', tabId: tab.id, name: a.name }) });
+      btn.setAttribute('aria-label', `${btn.textContent}: ${a.name}`);
+      row.append(Object.assign(document.createElement('span'), { textContent: t.held ? a.name : `${a.name} is paused`, title: a.name }), btn);
+      return row;
+    }));
+  }
   $('stop').textContent = s.paused ? 'Resume' : 'Stop';
   $('stop').onclick = () => run({ type: s.paused ? 'resume' : 'stop' });
 

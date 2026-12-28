@@ -15,7 +15,7 @@ chrome.storage.local.remove(['chatUrl', 'chatKey', 'chatModel']); // left by 0.4
 // ---------------------------------------------------------------- state
 const DEFAULTS = { blocked: DEFAULT_BLOCKED, mode: 'none', allowed: [], allowEvaluate: false, paused: false, uploads: 'off', folders: [], indicator: true, consent: false };
 const getLocal = () => chrome.storage.local.get(DEFAULTS);
-const SESSION = { groups: [], agentTabs: [], allowSession: false };
+const SESSION = { groups: [], agentTabs: [], allowSession: false, held: {}, resting: {} };
 const getSession = () => chrome.storage.session.get(SESSION);
 
 let link = { state: 'connecting', detail: '', clients: 0 };
@@ -39,6 +39,17 @@ function agentOf(client) {
   if (!agentColors.has(name)) agentColors.set(name, PALETTE[agentColors.size % PALETTE.length]);
   return { name, color: agentColors.get(name) };
 }
+
+// Tabs the user has taken control of: tabId -> [{ name, color }], the agents that are paused. Agents can
+// neither act in nor read these. Kept in session storage too, so a restarted service worker still knows.
+const held = new Map();
+const resting = new Map(); // tabId -> [{ name, color }]: agents left paused there when the user handed the tab to others
+const turns = new Map(); // tabId -> bumped when control changes hands; work planned in an earlier turn must not act
+const tabAgents = new Map(); // tabId -> Map(name -> color): who has worked there
+const heldReady = getSession().then((s) => {
+  for (const [id, list] of Object.entries(s.held)) held.set(Number(id), list);
+  for (const [id, list] of Object.entries(s.resting)) resting.set(Number(id), list);
+});
 
 // Serialises read-modify-write on session storage.
 let sessionLock = Promise.resolve();
@@ -180,7 +191,92 @@ async function onRequest(p, m) {
 function live(ctx) {
   if (ctx.epoch !== epoch) throw new Error('The user pressed Stop. Do not continue; ask the user what to do.');
   if (ctx.cancelled) throw new Error('Cancelled.');
+  if (ctx.tabId !== undefined && turnOf(ctx.tabId) !== ctx.turn) throw new Error(held.has(ctx.tabId) ? TOOK : isResting(ctx.tabId, ctx) ? RESTING : GAVE);
 }
+
+// ---------------------------------------------------------------- the user taking control
+const TOOK = 'The user took control of this tab before this finished, so it may be partly done. Your next call in this tab waits until they hand it back.';
+const GAVE = 'The user had control of this tab and has handed it back. This call was not run, or not finished. The page may have changed: read it again (get_changes or read_page) before continuing.';
+const HOLDING = 'The user has control of this tab, so agents cannot use or read it. This is not an error. Call wait on this tab to keep waiting for them, or tell them you are ready to continue.';
+const RESTING = 'The user handed this tab to another agent and left you paused in it, so you cannot use or read it. This is not an error, and other tabs still work. Call wait on this tab to keep waiting, or tell the user you are ready to continue.';
+const HOLD_MS = 60000;
+const isResting = (tabId, ctx) => !!resting.get(tabId)?.some((a) => a.name === agentOf(ctx.client).name);
+const blockedBy = (tabId, ctx) => (held.has(tabId) ? HOLDING : isResting(tabId, ctx) ? RESTING : '');
+/** Saves who is paused in a tab, so a restarted service worker still knows. */
+const saveControl = (tabId) => updateSession((s) => {
+  for (const [k, map] of [['held', held], ['resting', resting]]) {
+    if (map.get(tabId)) s[k][tabId] = map.get(tabId); else delete s[k][tabId];
+  }
+});
+const turnOf = (tabId) => turns.get(tabId) || 0;
+
+async function takeControl(tabId) {
+  await heldReady;
+  if (!(await isShared(await chrome.tabs.get(tabId)))) throw new Error('This tab is not shared.');
+  if (!held.has(tabId)) {
+    const all = new Map([...(resting.get(tabId) || []).map((a) => [a.name, a.color]), ...(tabAgents.get(tabId) || [])]);
+    held.set(tabId, [...all].map(([name, color]) => ({ name, color })));
+    resting.delete(tabId);
+    turns.set(tabId, turnOf(tabId) + 1); // stops whatever is running, at its next check
+    await saveControl(tabId);
+  }
+  await showControl(tabId);
+}
+/** Hands the tab back to every agent, or only to the named ones; the others stay paused there. */
+async function handBack(tabId, only) {
+  await heldReady;
+  const all = held.get(tabId);
+  if (!all) return;
+  const rest = Array.isArray(only) ? all.filter((a) => !only.includes(a.name)) : [];
+  if (rest.length && rest.length === all.length) throw new Error('Choose at least one agent.');
+  held.delete(tabId);
+  if (rest.length) resting.set(tabId, rest);
+  turns.set(tabId, turnOf(tabId) + 1);
+  await saveControl(tabId);
+  await inPage(tabId, 'release').catch(() => {});
+}
+/** Resumes one agent in a tab. While the user has control, that hands the tab to this agent only. */
+async function resumeAgent(tabId, name) {
+  await heldReady;
+  if (held.has(tabId)) return handBack(tabId, [name]);
+  const rest = (resting.get(tabId) || []).filter((a) => a.name !== name);
+  if (rest.length) resting.set(tabId, rest); else resting.delete(tabId);
+  await saveControl(tabId);
+}
+/** The bar with the Done button. Not put on sites agents may not use; the popup can hand back there. */
+async function showControl(tabId) {
+  const list = held.get(tabId);
+  if (!list) return;
+  try {
+    await requireSite((await chrome.tabs.get(tabId)).url);
+    await inPage(tabId, 'control', [list]);
+    if (!held.has(tabId)) await inPage(tabId, 'release'); // handed back meanwhile
+  } catch { /* not allowed there, or the page is loading; the next load shows it */ }
+}
+/** A call that arrives while the user has control waits for them, but never runs: it was planned for another page. */
+async function waitForUser(ctx) {
+  const me = agentOf(ctx.client);
+  const list = held.get(ctx.tabId);
+  if (list && !list.some((a) => a.name === me.name)) { list.push(me); await saveControl(ctx.tabId); } // so it can be chosen, or left paused, too
+  const end = Date.now() + HOLD_MS;
+  while (Date.now() < end) {
+    live(ctx);
+    if (!blockedBy(ctx.tabId, ctx)) throw new Error(GAVE);
+    await sleep(250);
+  }
+  throw new Error(blockedBy(ctx.tabId, ctx) || GAVE);
+}
+// The bar goes with the page, so put it on the next one.
+chrome.webNavigation.onDOMContentLoaded.addListener(({ tabId, frameId }) => { if (frameId === 0) heldReady.then(() => showControl(tabId)); });
+chrome.tabs.onUpdated.addListener(async (id, info, tab) => {
+  await heldReady;
+  if (!held.has(id) && !resting.has(id)) return;
+  if (info.groupId !== undefined && !(await isShared(tab))) { // no longer shared, so nothing to hold
+    await handBack(id);
+    if (resting.delete(id)) await saveControl(id);
+  }
+  else if (info.status === 'complete') showControl(id);
+});
 
 async function requireOn(ctx) {
   live(ctx);
@@ -194,10 +290,13 @@ async function isShared(tab) {
   return (await getSession()).groups.includes(tab.groupId);
 }
 
-async function sharedTab(id) {
+async function sharedTab(id, ctx) {
   let tab = null;
   try { tab = await chrome.tabs.get(id); } catch { /* closed */ }
   if (!(await isShared(tab))) throw new Error(`Tab ${id} is not shared. Call list_tabs, or ask the user to share it from the SharedTabs toolbar popup.`);
+  await heldReady;
+  const why = blockedBy(id, ctx);
+  if (why) throw new Error(why);
   return tab;
 }
 
@@ -235,7 +334,7 @@ async function requireSite(url) {
 /** Full check, run immediately before every action on a tab. */
 async function gate(ctx, tabId) {
   await requireOn(ctx);
-  const tab = await sharedTab(tabId);
+  const tab = await sharedTab(tabId, ctx);
   const origin = await requireSite(tab.url);
   ctx.host = new URL(origin).host;
   live(ctx);
@@ -264,7 +363,11 @@ chrome.tabs.onRemoved.addListener((id) => {
   recoveredRefs.delete(id);
   snapshots.delete(id);
   recordings.delete(id);
-  updateSession((s) => { s.agentTabs = s.agentTabs.filter((t) => t !== id); });
+  held.delete(id);
+  resting.delete(id);
+  tabAgents.delete(id);
+  turns.set(id, turnOf(id) + 1);
+  updateSession((s) => { s.agentTabs = s.agentTabs.filter((t) => t !== id); delete s.held[id]; delete s.resting[id]; });
 });
 chrome.tabs.onUpdated.addListener(async (id, info, tab) => {
   const st = tabsState.get(id);
@@ -333,6 +436,7 @@ chrome.debugger.onEvent.addListener(({ tabId }, method, p) => {
     st.dialog = { type: p.type, message: p.message };
     for (const w of st.dialogWaiters) w();
   } else if (method === 'Page.javascriptDialogClosed') st.dialog = null;
+  else if (held.has(tabId)) return; // what the page does while the user has control is not kept
   else if (method === 'Runtime.consoleAPICalled' && st.console) {
     st.console.push(`[${p.type}] ${p.args.map((a) => a.value ?? a.description ?? a.type).join(' ').slice(0, 1000)}`);
     if (st.console.length > 500) st.console.shift();
@@ -502,9 +606,24 @@ async function resolveTarget(tabId, { ref, x, y }) {
   return { d: await settledDocAtPoint(tabId, x, y), x, y };
 }
 
+// What the bar says an agent is doing.
+const DOING = {
+  navigate: 'Opening a page', read_page: 'Reading the page', get_text: 'Reading the page', get_changes: 'Reading what changed', get_shared_context: 'Reading the page',
+  screenshot: 'Looking at the page', zoom: 'Looking closer', find: 'Finding something', click: 'Clicking', hover: 'Pointing', drag: 'Dragging', scroll: 'Scrolling', scroll_to: 'Scrolling',
+  type_text: 'Typing', set_value: 'Filling in a field', press_key: 'Pressing a key', upload_file: 'Adding a file', wait: 'Waiting for the page', handle_dialog: 'Answering a dialog',
+};
 /** Shows the user where the agent is working. Never blocks or fails an action. */
 async function showMark(ctx, tabId, x, y) {
-  if ((await getLocal()).indicator) await inPage(tabId, 'indicate', [x, y, agentOf(ctx.client)]).catch(() => {});
+  const who = agentOf(ctx.client);
+  if (!tabAgents.has(tabId)) tabAgents.set(tabId, new Map());
+  tabAgents.get(tabId).set(who.name, who.color);
+  if (held.has(tabId) || !(await getLocal()).indicator) return;
+  await inPage(tabId, 'indicate', [x, y, { ...who, doing: DOING[ctx.method] || 'Working', paused: resting.get(tabId) || [] }]).catch(() => {});
+  if (x === undefined) watchFrames(tabId).catch(() => {});
+}
+/** A click in an embedded frame never reaches the page around it, so frames agents may use watch for the user too. */
+async function watchFrames(tabId) {
+  await Promise.all((await documents(tabId)).filter((d) => d.parent && d.allowed).map((d) => inPage(tabId, 'watchUser', [], d.documentId).catch(() => {})));
 }
 
 /** Captures what is visible, as base64, without the indicator. */
@@ -623,7 +742,7 @@ async function confirmPoint(tabId, d, x, y) {
  * to repeat; pressing is not, so nothing is pressed until a move has arrived.
  */
 async function aim(tabId, st, d, pt, x, y, modifiers) {
-  await inPage(tabId, 'forgetPointer', [], d.documentId);
+  await inPage(tabId, 'forgetPointer', [pt.x, pt.y], d.documentId); // also says which press is the agent's
   const end = Date.now() + (d.parent ? 5000 : 2500);
   for (let i = 0; ; i++) {
     if (st.dialog) return true;
@@ -643,8 +762,11 @@ async function aim(tabId, st, d, pt, x, y, modifiers) {
   }
 }
 
-/** Everything that must hold just before a press, checked again after aiming, since aiming can take a while. */
-async function ready(ctx, tabId, st, d, x, y, { ref, modifiers = 0 } = {}) {
+/**
+ * Everything that must hold just before a press, checked again after aiming, since aiming can take a while.
+ * Returns where to press: moving the pointer can itself move the target, as when a hover menu closes.
+ */
+async function ready(ctx, tabId, st, d, x, y, { ref, modifiers = 0, tries = 3 } = {}) {
   await gateDoc(ctx, tabId, d);
   const pt = await confirmPoint(tabId, d, x, y);
   live(ctx);
@@ -653,13 +775,19 @@ async function ready(ctx, tabId, st, d, x, y, { ref, modifiers = 0 } = {}) {
   if (!(await aim(tabId, st, d, pt, x, y, modifiers)) && d.parent) {
     throw new Error('The embedded page is not receiving the pointer yet, so nothing was pressed. Try again in a moment.');
   }
-  if (ref !== undefined && Date.now() - t0 > 250 && !st.dialog) {
-    const l = (await inPage(tabId, 'locate', [ref, false], d.documentId)).ok;
-    if (!samePoint(await toTop(tabId, d, l), { x, y })) throw new Error('The page moved before the click. Try again.');
+  if (ref !== undefined && !st.dialog) {
+    const slow = Date.now() - t0 > 250;
+    let p = null;
+    try { p = await toTop(tabId, d, (await inPage(tabId, 'locate', [ref, false], d.documentId)).ok); } catch (e) { if (slow) throw e; }
+    if (p && !samePoint(p, { x, y })) {
+      if (tries > 1) return ready(ctx, tabId, st, d, p.x, p.y, { ref, modifiers, tries: tries - 1 });
+      if (slow) throw new Error('The page moved before the click. Try again.');
+    }
   }
   await gateDoc(ctx, tabId, d);
-  await confirmPoint(tabId, d, x, y);
+  const local = await confirmPoint(tabId, d, x, y);
   live(ctx);
+  return { x, y, local };
 }
 
 /** The innermost document that has focus, and what is focused there. */
@@ -729,8 +857,11 @@ async function waitLoaded(tabId, ms = 20000) {
   return false;
 }
 
-async function tabSummary(tabId) {
+async function tabSummary(tabId, ctx) {
   const t = await chrome.tabs.get(tabId);
+  await heldReady;
+  if (held.has(tabId)) return { tabId, userInControl: true, note: 'The user has control of this tab. Agents can use it again when they hand it back.' };
+  if (isResting(tabId, ctx)) return { tabId, youArePaused: true, note: 'The user left you paused in this tab. Other agents may be using it.' };
   const c = checkUrl(t.url || t.pendingUrl || '', (await getLocal()).blocked);
   if (!c.ok) return { tabId, site: 'blocked', note: c.reason };
   return { tabId, title: t.title, url: t.url, loading: t.status !== 'complete' || undefined, site: (await hostAllowed(c.host)) ? 'allowed' : 'not allowed in settings' };
@@ -853,8 +984,8 @@ async function throughPicker(ctx, tabId, d, ref, payload) {
   const opened = new Promise((r) => { st.chooser = r; });
   await send(tabId, 'Page.setInterceptFileChooserDialog', { enabled: true });
   try {
-    await ready(ctx, tabId, st, d, pt.x, pt.y, { ref });
-    await clickAt(tabId, st, pt.x, pt.y);
+    const at = await ready(ctx, tabId, st, d, pt.x, pt.y, { ref });
+    await clickAt(tabId, st, at.x, at.y);
     const c = await Promise.race([opened, sleep(5000)]);
     if (!c) throw new Error('That element did not open a file picker.');
     const { frameTree } = await send(tabId, 'Page.getFrameTree');
@@ -896,7 +1027,7 @@ const TAB_TOOLS = {
       }
       await requireSite(dest);
       await requireOn(ctx);
-      await sharedTab(tabId);
+      await sharedTab(tabId, ctx);
       if (url === 'back') await chrome.tabs.goBack(tabId);
       else if (url === 'forward') await chrome.tabs.goForward(tabId);
       else await chrome.tabs.reload(tabId);
@@ -904,11 +1035,11 @@ const TAB_TOOLS = {
       const target = withScheme(url);
       await requireSite(target);
       await requireOn(ctx);
-      await sharedTab(tabId);
+      await sharedTab(tabId, ctx);
       await chrome.tabs.update(tabId, { url: target });
     }
     const loaded = await waitLoaded(tabId);
-    return { ...(await tabSummary(tabId)), note: loaded ? undefined : 'Still loading.' };
+    return { ...(await tabSummary(tabId, ctx)), note: loaded ? undefined : 'Still loading.' };
   },
 
   async read_page(ctx, { tabId, filter, ref, maxChars = 20000 }) {
@@ -987,14 +1118,14 @@ const TAB_TOOLS = {
       if ((await inPage(tabId, 'fileInput', [ref], rd.documentId)).ok.file) throw new Error('That is a file input. Use upload_file.');
     }
     const t = await resolveTarget(tabId, { ref, x, y });
-    await ready(ctx, tabId, st, t.d, t.x, t.y, { ref, modifiers: bits });
+    Object.assign(t, await ready(ctx, tabId, st, t.d, t.x, t.y, { ref, modifiers: bits }));
     if (!st.dialog) await inPage(tabId, 'arm', [ref], t.d.documentId);
     live(ctx);
     await clickAt(tabId, st, t.x, t.y, button, clicks ?? (double ? 2 : 1), bits);
     const warning = await landed(tabId, st, t.d);
     if (!st.dialog) await settleAfter(tabId, t.d, 250);
     ctx.at = t;
-    return `Clicked at ${Math.round(t.x)}, ${Math.round(t.y)}.${warning}${dialogNote(st)} ${await whereNow(tabId)}`;
+    return `Clicked at ${Math.round(t.x)}, ${Math.round(t.y)}.${warning}${dialogNote(st)} ${await whereNow(ctx, tabId)}`;
   },
 
   async hover(ctx, { tabId, ref, x, y }) {
@@ -1044,7 +1175,7 @@ const TAB_TOOLS = {
     }
     await sleep(200);
     ctx.at = to;
-    return `Dragged from ${Math.round(from.x)}, ${Math.round(from.y)} to ${Math.round(to.x)}, ${Math.round(to.y)}.${dialogNote(st)} ${await whereNow(tabId)}`;
+    return `Dragged from ${Math.round(from.x)}, ${Math.round(from.y)} to ${Math.round(to.x)}, ${Math.round(to.y)}.${dialogNote(st)} ${await whereNow(ctx, tabId)}`;
   },
 
   async scroll_to(ctx, { tabId, ref }) {
@@ -1083,9 +1214,9 @@ const TAB_TOOLS = {
       const d = await docForRef(tabId, ref);
       const pt = await pointForRef(tabId, d, ref);
       if (pt.sensitive) throw new Error(`That is a ${pt.sensitive}. Ask the user to fill it in.`);
-      await ready(ctx, tabId, st, d, pt.x, pt.y, { ref });
-      await clickAt(tabId, st, pt.x, pt.y);
-      at = pt.local;
+      const to = await ready(ctx, tabId, st, d, pt.x, pt.y, { ref });
+      await clickAt(tabId, st, to.x, to.y);
+      at = to.local;
     }
     let { d, id } = ref === undefined ? await requireTypable(tabId) : await settledField(tabId, ref, at);
     if (clear) {
@@ -1109,7 +1240,7 @@ const TAB_TOOLS = {
       await pressKey(tabId, st, parseKey('Enter'));
       if (!st.dialog) await settleAfter(tabId, d, 300);
     }
-    return `Typed ${text.length} characters${submit ? ' and pressed Enter' : ''}.${dialogNote(st)} ${await whereNow(tabId)}`;
+    return `Typed ${text.length} characters${submit ? ' and pressed Enter' : ''}.${dialogNote(st)} ${await whereNow(ctx, tabId)}`;
   },
 
   async set_value(ctx, { tabId, ref, value }) {
@@ -1132,7 +1263,7 @@ const TAB_TOOLS = {
     if (target.file) await inPage(tabId, 'setFiles', [ref, payload], d.documentId);
     else await throughPicker(ctx, tabId, d, ref, payload);
     await sleep(400);
-    return `Added ${list.map((f) => f.name).join(', ')} to the page on ${origin}. Check the page to see whether it accepted ${list.length > 1 ? 'them' : 'it'}. ${await whereNow(tabId)}`;
+    return `Added ${list.map((f) => f.name).join(', ')} to the page on ${origin}. Check the page to see whether it accepted ${list.length > 1 ? 'them' : 'it'}. ${await whereNow(ctx, tabId)}`;
   },
 
   async press_key(ctx, { tabId, key, repeat }) {
@@ -1148,7 +1279,7 @@ const TAB_TOOLS = {
       if (keys.length > 1) await sleep(40);
     }
     if (!st.dialog) await settleAfter(tabId, null, 200);
-    return `Pressed ${key}${repeat > 1 ? ` ${repeat} times` : ''}.${dialogNote(st)} ${await whereNow(tabId)}`;
+    return `Pressed ${key}${repeat > 1 ? ` ${repeat} times` : ''}.${dialogNote(st)} ${await whereNow(ctx, tabId)}`;
   },
 
   async scroll(ctx, { tabId, direction, amount = 5, x, y }) {
@@ -1314,9 +1445,9 @@ async function settleAfter(tabId, d, max) {
   await Promise.race([inPage(tabId, 'settle', [60, max], d?.documentId ?? null).then(() => {}, rest), sleep(max + 50)]);
 }
 
-async function whereNow(tabId) {
+async function whereNow(ctx, tabId) {
   const note = recoveredNote(tabId);
-  const s = await tabSummary(tabId).catch(() => null);
+  const s = await tabSummary(tabId, ctx).catch(() => null);
   return note + (s ? (s.url ? `Page: ${s.url}${s.site === 'allowed' ? '' : ' (site not allowed in settings)'}` : `Page: ${s.note}`) : 'The tab closed.');
 }
 
@@ -1332,6 +1463,14 @@ async function dispatch(ctx, method, params) {
     return { connected: true, setupFinished: consent, stoppedByUser: paused, javascriptAllowed: allowEvaluate, uploads, uploadFolders: uploads === 'folders' ? folders : undefined, sitePermission: await permission(), version: chrome.runtime.getManifest().version, bridge: link.bridge || 'before 0.6.0', bridgeUpdateAvailable: older(link.bridge, WANT_BRIDGE) };
   }
   await requireOn(ctx);
+  ctx.method = method;
+  if (Number.isInteger(params.tabId)) {
+    await heldReady;
+    ctx.tabId = params.tabId;
+    ctx.turn = turnOf(ctx.tabId);
+    // Only for shared tabs, so nothing is learned about the others.
+    if (blockedBy(ctx.tabId, ctx) && await isShared(await chrome.tabs.get(ctx.tabId).catch(() => null))) await waitForUser(ctx);
+  }
 
   if (method === 'get_activity') {
     return activity.filter(({ tool }) => TOOLS.some((definition) => definition.name === tool))
@@ -1342,7 +1481,7 @@ async function dispatch(ctx, method, params) {
   if (method === 'list_tabs') {
     const out = [];
     for (const groupId of (await getSession()).groups) {
-      for (const t of await chrome.tabs.query({ groupId })) out.push(await tabSummary(t.id));
+      for (const t of await chrome.tabs.query({ groupId })) out.push(await tabSummary(t.id, ctx));
     }
     return out.length ? out : 'No tabs are shared. Use open_tab, or ask the user to share one from the SharedTabs toolbar popup.';
   }
@@ -1358,11 +1497,11 @@ async function dispatch(ctx, method, params) {
     await updateSession((s) => { s.agentTabs.push(tab.id); });
     await addToGroup(tab.id);
     const loaded = await waitLoaded(tab.id);
-    return { ...(await tabSummary(tab.id)), note: loaded ? undefined : 'Still loading.' };
+    return { ...(await tabSummary(tab.id, ctx)), note: loaded ? undefined : 'Still loading.' };
   }
 
   if (method === 'close_tab') {
-    await sharedTab(params.tabId);
+    await sharedTab(params.tabId, ctx);
     if (!(await getSession()).agentTabs.includes(params.tabId)) throw new Error('Agents can only close tabs they opened. Ask the user to close this one.');
     live(ctx);
     await chrome.tabs.remove(params.tabId);
@@ -1374,7 +1513,7 @@ async function dispatch(ctx, method, params) {
     await chrome.tabs.update(tab.id, { active: true });
     await gate(ctx, tab.id);
     await chrome.windows.update(tab.windowId, { focused: true });
-    return await tabSummary(tab.id);
+    return await tabSummary(tab.id, ctx);
   }
 
   if (method === 'tab_group' || method === 'tab_ungroup') {
@@ -1403,11 +1542,15 @@ async function dispatch(ctx, method, params) {
   const { tabId } = params;
   const run = async () => {
     // Leaving a page that isn't allowed is fine; only the destination is checked.
-    if (method === 'navigate') await sharedTab(tabId);
+    if (method === 'navigate') await sharedTab(tabId, ctx);
     else await gate(ctx, tabId);
     live(ctx);
     if (method !== 'navigate' && method !== 'record') await showMark(ctx, tabId);
-    const out = await TAB_TOOLS[method](ctx, params);
+    // A long wait keeps the bar up, so the user can see it and take over.
+    const beat = method === 'wait' ? setInterval(() => showMark(ctx, tabId), 4000) : 0;
+    let out;
+    try { out = await TAB_TOOLS[method](ctx, params); } finally { clearInterval(beat); }
+    if (method === 'navigate') await gate(ctx, tabId).then(() => showMark(ctx, tabId)).catch(() => {}); // the page it left had the bar
     if (RECORDED.has(method)) await recordFrame(ctx, tabId, method.replaceAll('_', ' '), ctx.at);
     return out;
   };
@@ -1419,7 +1562,14 @@ async function dispatch(ctx, method, params) {
 // ---------------------------------------------------------------- extension pages
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   // Only our own pages. Scripts running in web pages report the page's origin.
-  if (sender.id !== chrome.runtime.id || sender.origin !== SELF) return false;
+  if (sender.id !== chrome.runtime.id) return false;
+  if (sender.origin !== SELF) {
+    // Except our own page.js, which web pages can't reach: it may say only that the user took or gave back its own tab.
+    const act = m?.type === 'takeControl' ? takeControl : m?.type === 'handBack' ? handBack : null;
+    if (!act || sender.tab?.id === undefined) return false;
+    act(sender.tab.id, m.only).then(() => reply({ ok: true }), (e) => reply({ error: e.message }));
+    return true;
+  }
   UI[m.type]?.(m).then((r) => reply({ ok: r ?? true }), (e) => reply({ error: e.message }));
   return true;
 });
@@ -1427,13 +1577,14 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 const UI = {
   async state({ tabId }) {
     if (!port) connect();
+    await heldReady;
     const local = await getLocal();
     const session = await getSession();
     let tab = null;
     if (tabId !== undefined) {
       const t = await chrome.tabs.get(tabId);
       const c = checkUrl(t.url || '', local.blocked);
-      tab = { shared: await isShared(t), usable: c.ok, reason: c.reason, host: c.host, local: c.ok && isLocalHost(c.host), allowed: c.ok && await hostAllowed(c.host) };
+      tab = { shared: await isShared(t), usable: c.ok, reason: c.reason, host: c.host, local: c.ok && isLocalHost(c.host), held: held.has(tabId), agents: held.get(tabId) || resting.get(tabId) || [], allowed: c.ok && await hostAllowed(c.host) };
     }
     const tabs = [];
     for (const groupId of session.groups) for (const t of await chrome.tabs.query({ groupId })) tabs.push({ id: t.id, title: t.title });
@@ -1457,6 +1608,9 @@ const UI = {
     if (!agreed) { epoch++; await Promise.all([...tabsState.keys()].map(detach)); }
     badge();
   },
+  takeControl: ({ tabId }) => takeControl(tabId),
+  handBack: ({ tabId, only }) => handBack(tabId, only),
+  resumeAgent: ({ tabId, name }) => resumeAgent(tabId, name),
   stop,
   async resume() { epoch++; await chrome.storage.local.set({ paused: false }); connect(); badge(); },
   setPermission: ({ mode }) => setPermission(mode),

@@ -41,6 +41,7 @@ Free and open source. For Windows and Mac.
 • Only shared tabs: agents see the tabs you share and the ones they open, nothing else
 • Only your sites: allow a short list, allow all, or allow none
 • Always visible: each agent gets its own coloured pointer with its name, a border shows when a tab is in use, and the side panel lists what each agent did
+• Take over when you like: click the page to pause the agents there, do your part, then choose which ones carry on
 • Stop at any time: one click halts everything
 • Sensitive sites: many banks and password managers are blocked from the start, and you can add more
 • Sensitive fields: password, card and one-time code fields are not read or typed in (best effort, based on how a page marks its fields)
