@@ -20,61 +20,55 @@ Copy each block into the matching field of the developer dashboard.
 
 **Language:** English
 
-**Detailed description:**
+**Detailed description** (the store rejected the 0.9.5 text as keyword spam: name at most five products, and use any keyword fewer than five times):
 
 ```
-Your AI agent can now use your browser, but only the tabs you share.
+Let your AI agent use your browser, but only the tabs you share.
 
-Share a tab, tell your agent what you need, and watch it read, click, type and fill in forms for you. It works in the Chrome you already use, on the sites you're already signed in to. Every other tab stays private.
+Share a tab, say what you need, and watch it read, click, type and fill in forms for you. It works on the sites you're already signed in to, and everything you haven't shared stays private.
 
-Free and open source. For Windows and Mac.
+Free and open source, for Windows and Mac.
 
-✨ THINGS TO ASK YOUR AGENT
+THINGS TO ASK
 • "Fill in this application with the details I gave you, and stop before you submit."
 • "Read this long page and give me the five points that matter."
-• "Compare the products in my shared tabs and put them in a table."
-• "Test the sign-up form on my website and tell me what breaks."
-• "Check the console on this page and find out why the button does nothing."
-• "Record the steps as a GIF so I can show my team."
+• "Compare these products and put them in a table."
+• "Try the sign-up form on my website and tell me what breaks."
 
-🔒 YOU STAY IN CONTROL
-• Only shared tabs: agents see the tabs you share and the ones they open, nothing else
-• Only your sites: allow a short list, allow all, or allow none
-• Always visible: each agent gets its own coloured pointer with its name, a border shows when a tab is in use, and the side panel lists what each agent did
-• Take over when you like: click the page to pause the agents there, do your part, then choose which ones carry on
-• Stop at any time: one click halts everything
-• Sensitive sites: many banks and password managers are blocked from the start, and you can add more
-• Sensitive fields: password, card and one-time code fields are not read or typed in (best effort, based on how a page marks its fields)
-• Uploads are off until you choose which folders agents may use
+YOU STAY IN CONTROL
+• Nothing is shared until you share it, and you choose which sites are allowed
+• A coloured pointer and a small bar show who is working and what is happening
+• Click anywhere to take over, do your part, then press Done to hand it back
+• Stop halts everything at once
+• Many banks and password managers are blocked from the start
+• Password, card and one-time code fields are not read or typed in (best effort, based on how a page marks its fields)
+• Uploads are off until you choose which folders may be used
 
-🤝 WORKS WITH THE AGENT YOU ALREADY USE
-Setup can connect Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio, Goose and Hermes. Local models such as Ollama work through those agents. Other agents that run on your computer and support MCP (Model Context Protocol) can be added by hand.
-
-🚀 GET STARTED
+GET STARTED
 1. Add SharedTabs to Chrome
-2. Install the free bridge app with one line, from ahsan.live/sharedtabs
-3. Choose which sites agents may use
-4. Restart your agent, open a page and click "Share this tab"
-5. Ask: "List my shared tabs and summarise the page."
+2. Install the free bridge with one line, from ahsan.live/sharedtabs
+3. Choose which sites are allowed
+4. Open a page and click "Share this tab"
+5. Ask: "Summarise what I shared."
 
-🛡️ YOUR DATA
-No account, no ads, no analytics. Pages go straight from Chrome to the agent on your own computer, and we receive nothing. Your agent may send what it reads to its AI provider, under that provider's terms.
-
-💻 WHAT YOU NEED
+WHAT YOU NEED
 • Windows 10 or 11, or macOS
 • Node.js 20 or newer (free, from nodejs.org)
-• An AI agent on your computer that supports MCP
+• An app on your computer that supports MCP (Model Context Protocol). The website lists the ones that setup can connect for you.
 
-ℹ️ GOOD TO KNOW
-• Chrome shows a "started debugging this browser" banner while an agent clicks, types or takes screenshots. This is normal.
-• AI agents make mistakes, and web pages can try to mislead them. Watch them with anything important.
+YOUR DATA
+No account, no ads, no analytics. Page content goes straight to the app on your own computer, and we receive nothing. That app may send it on to its AI provider, under that provider's terms.
+
+GOOD TO KNOW
+• Chrome shows a "started debugging this browser" banner during clicks, typing and screenshots. This is normal.
+• AI makes mistakes, and web pages can try to mislead it. Watch it with anything important.
 • Some websites restrict automated use, so check their terms.
 
-💬 HELP AND FEEDBACK
+HELP
 Questions or ideas: hello@ahsan.live
 Source code: github.com/innoce9t/sharedtabs
 
-SharedTabs is an independent project. It is not made or endorsed by Google or by the makers of any AI agent.
+SharedTabs is an independent project, not made or endorsed by Google or by the maker of any app it works with.
 ```
 
 ## Privacy tab
